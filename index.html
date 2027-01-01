@@ -5127,10 +5127,15 @@
       'A': 'bg-rose-100 text-rose-700 font-extrabold border border-rose-200'
     };
 
-    const TODAY_YEAR = 2026;
-    const TODAY_MONTH = 11;
-    const TODAY_DAY = 30;
-    const TODAY_ISO = '2026-12-30';
+    const _wibParts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(new Date())
+        .map(p => [p.type, p.value])
+    );
+    const TODAY_YEAR = Number(_wibParts.year);
+    const TODAY_MONTH = Number(_wibParts.month) - 1;
+    const TODAY_DAY = Number(_wibParts.day);
+    const TODAY_ISO = `${_wibParts.year}-${_wibParts.month}-${_wibParts.day}`;
 
     const DEFAULT_TARIF_LAYANAN = {
       'Caregiver Basic': 4500000,
@@ -12805,5 +12810,758 @@ function jsonOut(obj) {
 
     window.addEventListener('DOMContentLoaded', initCaptenCareApp);
   </script>
+  <!-- ==================== CAPTEN CARE CLOUD BRIDGE v1.0 ==================== -->
+<div id="ccLoginGate" class="no-print fixed inset-0 z-[120] hidden bg-[#0B2545]/95 backdrop-blur-md flex items-center justify-center p-4">
+  <form onsubmit="ccHandleLogin(event)" class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl bg-[#60CCF2] flex items-center justify-center font-extrabold text-[#0B2545]">CC</div>
+      <div>
+        <div class="font-extrabold text-lg text-[#0B2545] leading-tight">CAPTEN<span class="text-[#00B4F0]">CARE</span></div>
+        <div class="text-[11px] font-semibold text-slate-500">Login Operasional Internal</div>
+      </div>
+    </div>
+    <div id="ccLoginErr" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+    <div class="space-y-2.5 text-xs">
+      <div>
+        <label class="block font-bold text-[#0B2545] mb-1">Email Akun</label>
+        <input type="email" id="ccLoginEmail" required placeholder="owner@captencare.id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-[#60CCF2]" />
+      </div>
+      <div>
+        <label class="block font-bold text-[#0B2545] mb-1">Password</label>
+        <input type="password" id="ccLoginPass" required placeholder="Masukkan password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-[#60CCF2]" />
+      </div>
+    </div>
+    <button type="submit" id="ccLoginBtn" class="w-full bg-[#0B2545] hover:bg-[#00B4F0] text-white text-xs font-extrabold py-3 rounded-xl transition cursor-pointer">
+      Masuk ke Sistem
+    </button>
+  </form>
+</div>
+
+<script>
+(() => {
+  const CC_TOKEN_KEY = 'cc_session_token_v1';
+  const CC_IS_HTTP = location.protocol === 'http:' || location.protocol === 'https:';
+  let _ccHydrated = false;
+  let _ccUser = null;
+  let _ccDirtyTabs = new Set();
+  let _ccDirtyCfg = new Set();
+  let _ccSyncTimer = null;
+  let _ccPendingConfirm = null;
+
+  function ccHasSession() {
+    return CC_IS_HTTP && !!sessionStorage.getItem(CC_TOKEN_KEY);
+  }
+
+  function ccSetCloudBadge(text, cls) {
+    const label = document.getElementById('ccSidebarStatusText');
+    const dot = document.getElementById('ccSidebarStatusDot');
+    if (label) label.textContent = text;
+    if (dot) dot.className = 'w-2 h-2 rounded-full shrink-0 ' + (cls || 'bg-amber-400');
+  }
+
+  function ccPatchSidebarFooter() {
+    const sb = document.getElementById('appSidebar');
+    if (!sb || document.getElementById('ccSidebarStatusBar')) return;
+    const footer = sb.lastElementChild;
+    if (!footer) return;
+    footer.id = 'ccSidebarStatusBar';
+    footer.className = 'pt-3.5 border-t border-sky-200/70 space-y-2 text-[11px] font-semibold text-slate-600 shrink-0';
+    footer.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="flex items-center gap-1.5 min-w-0">
+          <span id="ccSidebarStatusDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+          <span id="ccSidebarStatusText" class="truncate">${CC_IS_HTTP ? 'Menunggu Login' : 'Mode Lokal'}</span>
+        </span>
+        <span class="px-2 py-0.5 rounded-full bg-sky-100 text-[#00B4F0] font-bold shrink-0">Live</span>
+      </div>
+      <div id="ccCloudActions" class="hidden flex items-center gap-1.5">
+        <button type="button" onclick="window.ccManualRefresh()" class="flex-1 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-[#0B2545] text-[10px] font-bold cursor-pointer">Sync Data</button>
+        <button type="button" onclick="window.ccLogout()" class="py-1.5 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-[10px] font-bold cursor-pointer">Keluar</button>
+      </div>
+    `;
+  }
+
+  function ccPatchDateUI() {
+    const ymNow = `${TODAY_YEAR}-${String(TODAY_MONTH + 1).padStart(2, '0')}`;
+    const fullIndo = (typeof formatTglIndoLengkap === 'function') ? formatTglIndoLengkap(TODAY_ISO) : TODAY_ISO;
+    const shortToday = `Hari Ini (${TODAY_DAY} ${MONTH_SHORT[TODAY_MONTH]})`;
+
+    // Ganti teks tanggal statis 30 Desember 2026 & Hari Ini (30 Des) di DOM
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.parentElement && ['SCRIPT', 'STYLE', 'TEXTAREA'].includes(node.parentElement.tagName)) continue;
+      let val = node.nodeValue;
+      if (val.includes('Rabu, 30 Desember 2026')) val = val.replace(/Rabu,\s*30 Desember 2026/g, fullIndo);
+      if (val.includes('Hari Ini (30 Des)')) val = val.replace(/Hari Ini \(30 Des\)/g, shortToday);
+      if (val.includes('Mode Demo v2.3')) val = val.replace(/Mode Demo v2\.3/g, 'Cloud Live');
+      if (val !== node.nodeValue) node.nodeValue = val;
+    }
+
+    // Pastikan dropdown bulan selalu memuat bulan berjalan (-3 s.d. +6 bulan)
+    ['hvCalMonthSelect', 'selectBulanGaji', 'pcFilterBulan'].forEach(id => {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const keepSemua = id === 'pcFilterBulan' ? '<option value="Semua">Semua Bulan</option>' : '';
+      let opts = keepSemua;
+      for (let off = -3; off <= 6; off++) {
+        const d = new Date(TODAY_YEAR, TODAY_MONTH + off, 1);
+        const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const label = `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+        opts += `<option value="${val}"${val === ymNow ? ' selected' : ''}>${label}</option>`;
+      }
+      sel.innerHTML = opts;
+    });
+
+    // Update default bulan & tanggal input ke WIB hari ini
+    const endOfMonth = `${ymNow}-${String(daysInMonth(TODAY_YEAR, TODAY_MONTH)).padStart(2, '0')}`;
+    state.bulanGajiAktif = ymNow;
+    hvState.calMonth = ymNow;
+    hvState.selesaiMonth = ymNow;
+    if (typeof dashCalMonth !== 'undefined') dashCalMonth = ymNow;
+    if (typeof dashSelectedDate !== 'undefined') dashSelectedDate = TODAY_ISO;
+
+    ['hvJadwalTgl', 'asTanggal', 'hvInvTanggal', 'keuInvTanggal', 'keuJrnTgl', 'lapTanggal', 'tgsMulai', 'rotMulai'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = TODAY_ISO;
+    });
+    const rotS = document.getElementById('rotSampai');
+    if (rotS) rotS.value = endOfMonth;
+    const dInput = document.getElementById('dashCalMonthInput');
+    if (dInput) dInput.value = ymNow;
+    const sPick = document.getElementById('hvSelesaiMonthPicker');
+    if (sPick) sPick.value = ymNow;
+  }
+
+  function ccPatchAdminModal() {
+    const form = document.querySelector('#modalAdminUser form');
+    if (!form || document.getElementById('admPassword')) return;
+    const btn = form.querySelector('button[type="submit"]');
+    const wrap = document.createElement('div');
+    wrap.className = 'space-y-3';
+    wrap.innerHTML = `
+      <div>
+        <label class="block font-bold mb-1">No. WhatsApp (Opsional)</label>
+        <input type="text" id="admWa" placeholder="0812-xxxx-xxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" />
+      </div>
+      <div>
+        <label class="block font-bold mb-1">Password Login <span class="text-rose-500">*</span></label>
+        <input type="password" id="admPassword" minlength="6" required placeholder="Minimal 6 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold" />
+      </div>
+    `;
+    form.insertBefore(wrap, btn);
+  }
+
+  async function ccApi(action, payload = {}) {
+    const sessionToken = sessionStorage.getItem(CC_TOKEN_KEY) || '';
+    const res = await fetch('/api/gas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, sessionToken, ...payload })
+    });
+    const json = await res.json();
+    if (!json.ok && json.code === 'AUTH_REQUIRED') {
+      sessionStorage.removeItem(CC_TOKEN_KEY);
+      _ccHydrated = false;
+      document.getElementById('ccLoginGate')?.classList.remove('hidden');
+      ccSetCloudBadge('Sesi Berakhir', 'bg-rose-500');
+    }
+    if (!json.ok) throw new Error(json.error || 'Request gagal');
+    return json;
+  }
+  window.ccApi = ccApi;
+
+  function ccRowsToAbsensiMap(rows) {
+    const m = {};
+    (rows || []).forEach(r => { if (r.key) m[r.key] = r.status; });
+    return m;
+  }
+
+  function ccAbsensiMapToRows(map) {
+    return Object.entries(map || {}).map(([key, status]) => {
+      const idx = String(key).indexOf('_');
+      const pid = idx > 0 ? key.slice(0, idx) : '';
+      const tgl = idx > 0 ? key.slice(idx + 1) : '';
+      return { key, perawatId: Number(pid) || pid, tanggal: tgl, status };
+    });
+  }
+
+  function ccBuildTabPayload(tabName) {
+    switch (tabName) {
+      case 'Perawat': return state.perawat;
+      case 'Pasien_Keperawatan': return state.pasienKp;
+      case 'Penugasan': return state.penugasan;
+      case 'Rotasi': return (state.rotasi || []).map((r, i) => ({ id: r.id || i + 1, dataJson: r }));
+      case 'Permintaan': return state.permintaan;
+      case 'Laporan': return state.laporan;
+      case 'Kasbon': return state.kasbon;
+      case 'Seragam': return state.seragam;
+      case 'Gaji': return state.gaji;
+      case 'Absensi': return ccAbsensiMapToRows(state.absensiData);
+      case 'HV_Pasien': return hvState.pasien;
+      case 'HV_Jadwal': return hvState.jadwal;
+      case 'HV_Jadwal_Selesai': return hvState.jadwalSelesai;
+      case 'HV_Asesmen': return hvState.asesmen;
+      case 'HV_Invoice': return hvState.invoice.map(i => ({ ...i, itemsJson: i.items || [] }));
+      case 'PC_Transaksi': return pcState.transaksi;
+      case 'Keu_Sales': return keuSalesList.map(s => ({ ...s, itemsJson: s.items || [] }));
+      case 'Keu_Perpanjang': return keuPerpanjangList;
+      case 'Keu_Jurnal': return keuJurnalList;
+      case 'CS_Tickets': return csTickets;
+      case 'Dokumen_Arsip': return dokState.arsip.map(a => ({ ...a, dataJson: a.data || {} }));
+      case 'Fonnte_Rules': return fnState.rules.map(r => ({ ...r, daysJson: r.days || [] }));
+      case 'Fonnte_Kontak': return fnState.kontak;
+      case 'Fonnte_Logs': return (fnState.logs || []).slice(0, 100);
+      default: return null;
+    }
+  }
+
+  function ccBuildConfigPayload(cfgKey) {
+    switch (cfgKey) {
+      case 'pengaturan': return state.pengaturan;
+      case 'absensiKeterangan': return state.absensiKeterangan;
+      case 'absensiBulan': return state.absensiBulan;
+      case 'gajiManualOverrides': return state.gajiManualOverrides;
+      case 'pcKategori': return pcState.kategori;
+      case 'keuInvoiceTemplate': return keuInvoiceTemplate;
+      case 'dokConfig': return { config: dokState.config, templates: dokState.templates };
+      case 'fnConfig': {
+        const safeCfg = { ...fnState.config, token: '' }; // token HANYA disimpan di Apps Script
+        return { masterActive: fnState.masterActive, config: safeCfg };
+      }
+      case 'companySettings': return {
+        nama: document.getElementById('admSetNama')?.value.trim() || 'CAPTEN CARE',
+        wa: document.getElementById('admSetWa')?.value.trim() || '0812-1100-3848',
+        email: document.getElementById('admSetEmail')?.value.trim() || 'admin@captencare.id'
+      };
+      default: return null;
+    }
+  }
+
+  function ccQueueSync(tabs = [], cfgs = []) {
+    if (!_ccHydrated || !ccHasSession()) return;
+    tabs.forEach(t => _ccDirtyTabs.add(t));
+    cfgs.forEach(c => _ccDirtyCfg.add(c));
+    ccSetCloudBadge('Menyimpan...', 'bg-sky-400');
+
+    clearTimeout(_ccSyncTimer);
+    _ccSyncTimer = setTimeout(async () => {
+      const tabsPayload = {};
+      const cfgPayload = {};
+      const sendingTabs = [..._ccDirtyTabs];
+      const sendingCfgs = [..._ccDirtyCfg];
+      _ccDirtyTabs.clear();
+      _ccDirtyCfg.clear();
+
+      sendingTabs.forEach(t => {
+        const rows = ccBuildTabPayload(t);
+        if (rows !== null) tabsPayload[t] = rows;
+      });
+      sendingCfgs.forEach(c => {
+        const val = ccBuildConfigPayload(c);
+        if (val !== null) cfgPayload[c] = val;
+      });
+      if (!Object.keys(tabsPayload).length && !Object.keys(cfgPayload).length) return;
+
+      try {
+        await ccApi('syncTabs', { tabs: tabsPayload, config: cfgPayload });
+        ccSetCloudBadge('Cloud Live • Tersimpan', 'bg-emerald-500');
+      } catch (err) {
+        sendingTabs.forEach(t => _ccDirtyTabs.add(t));
+        sendingCfgs.forEach(c => _ccDirtyCfg.add(c));
+        ccSetCloudBadge('Gagal Sync', 'bg-rose-500');
+        showToast('Gagal menyimpan ke Google Sheets: ' + err.message);
+      }
+    }, 650);
+  }
+
+  function ccRenderAllModules() {
+    if (typeof refreshSelectOptions === 'function') refreshSelectOptions();
+    renderSemuaKeperawatan();
+    renderHomeVisitAll();
+    renderPettyCashAll();
+    renderKeuanganAll();
+    renderAdminAll();
+    renderCsAll();
+    renderDokumenAll();
+    if (typeof renderFnRules === 'function') renderFnRules();
+    if (typeof renderFnKontak === 'function') renderFnKontak();
+    if (typeof renderFnLogs === 'function') renderFnLogs();
+    if (typeof fnUpdateNextFireDisplay === 'function') fnUpdateNextFireDisplay();
+    if (typeof bukaModulUtama === 'function') bukaModulUtama(currentModulAktif || 'dashboard');
+  }
+
+  async function ccHydrate() {
+    ccSetCloudBadge('Memuat Data...', 'bg-sky-400');
+    const out = await ccApi('loadAll');
+    const d = out.data || {};
+    const cfg = d.App_Config || {};
+    _ccUser = out.user || null;
+
+    // Jika tab masih kosong saat pertama kali pakai, pakai data bawaan hanya sebagai tampilan awal
+    if (d.Perawat?.length) state.perawat = d.Perawat;
+    if (d.Pasien_Keperawatan?.length) state.pasienKp = d.Pasien_Keperawatan;
+    if (d.Penugasan?.length) state.penugasan = d.Penugasan;
+    if (d.Rotasi?.length) state.rotasi = d.Rotasi.map(r => r.dataJson || r);
+    if (d.Permintaan?.length) state.permintaan = d.Permintaan;
+    if (d.Laporan?.length) state.laporan = d.Laporan;
+    if (d.Kasbon?.length) state.kasbon = d.Kasbon;
+    if (d.Seragam?.length) state.seragam = d.Seragam;
+    if (d.Gaji?.length) state.gaji = d.Gaji;
+    if (d.Absensi?.length) state.absensiData = ccRowsToAbsensiMap(d.Absensi);
+
+    if (cfg.pengaturan) state.pengaturan = cfg.pengaturan;
+    if (cfg.absensiKeterangan) state.absensiKeterangan = cfg.absensiKeterangan;
+    if (cfg.absensiBulan?.length) state.absensiBulan = cfg.absensiBulan;
+    if (cfg.gajiManualOverrides) state.gajiManualOverrides = cfg.gajiManualOverrides;
+
+    if (d.HV_Pasien?.length) hvState.pasien = d.HV_Pasien;
+    if (d.HV_Jadwal?.length) hvState.jadwal = d.HV_Jadwal;
+    if (d.HV_Jadwal_Selesai?.length) hvState.jadwalSelesai = d.HV_Jadwal_Selesai;
+    if (d.HV_Asesmen?.length) hvState.asesmen = d.HV_Asesmen;
+    if (d.HV_Invoice?.length) hvState.invoice = d.HV_Invoice.map(inv => ({ ...inv, items: inv.itemsJson || [] }));
+
+    if (cfg.pcKategori?.length) pcState.kategori = cfg.pcKategori;
+    if (d.PC_Transaksi?.length) pcState.transaksi = d.PC_Transaksi;
+
+    if (d.Keu_Sales?.length) keuSalesList = d.Keu_Sales.map(s => ({ ...s, items: s.itemsJson || [] }));
+    if (d.Keu_Perpanjang?.length) keuPerpanjangList = d.Keu_Perpanjang;
+    if (d.Keu_Jurnal?.length) keuJurnalList = d.Keu_Jurnal;
+    if (cfg.keuInvoiceTemplate) keuInvoiceTemplate = { ...DEFAULT_KEU_INVOICE_TEMPLATE, ...cfg.keuInvoiceTemplate };
+
+    if (d.Admin_Users?.length) adminUsers = d.Admin_Users;
+    if (d.CS_Tickets?.length) csTickets = d.CS_Tickets;
+
+    if (cfg.dokConfig) {
+      dokState.config = { ...dokState.config, ...(cfg.dokConfig.config || {}) };
+      dokState.templates = { ...dokState.templates, ...(cfg.dokConfig.templates || {}) };
+    }
+    if (d.Dokumen_Arsip?.length) {
+      dokState.arsip = d.Dokumen_Arsip.map(a => ({ ...a, data: a.dataJson || {} }));
+    }
+
+    if (cfg.fnConfig) {
+      fnState.masterActive = cfg.fnConfig.masterActive !== false;
+      fnState.config = { ...fnState.config, ...(cfg.fnConfig.config || {}), token: '' };
+    }
+    if (d.Fonnte_Rules?.length) {
+      fnState.rules = d.Fonnte_Rules.map(r => ({ ...r, days: Array.isArray(r.daysJson) ? r.daysJson : [1, 2, 3, 4, 5] }));
+    }
+    if (d.Fonnte_Kontak?.length) fnState.kontak = d.Fonnte_Kontak;
+    if (d.Fonnte_Logs?.length) fnState.logs = d.Fonnte_Logs;
+
+    if (cfg.companySettings) {
+      const s = cfg.companySettings;
+      if (document.getElementById('admSetNama') && s.nama) document.getElementById('admSetNama').value = s.nama;
+      if (document.getElementById('admSetWa') && s.wa) document.getElementById('admSetWa').value = s.wa;
+      if (document.getElementById('admSetEmail') && s.email) document.getElementById('admSetEmail').value = s.email;
+    }
+
+    _ccHydrated = true;
+    document.getElementById('ccCloudActions')?.classList.remove('hidden');
+    ccSetCloudBadge(`Live • ${(_ccUser?.nama || 'Tim').split(' ')[0]}`, 'bg-emerald-500');
+    ccRenderAllModules();
+  }
+
+  window.ccHandleLogin = async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('ccLoginBtn');
+    const errEl = document.getElementById('ccLoginErr');
+    errEl.classList.add('hidden');
+    btn.disabled = true;
+    btn.textContent = 'Memverifikasi...';
+    try {
+      const email = document.getElementById('ccLoginEmail').value.trim();
+      const password = document.getElementById('ccLoginPass').value;
+      const out = await ccApi('login', { email, password });
+      sessionStorage.setItem(CC_TOKEN_KEY, out.sessionToken);
+      document.getElementById('ccLoginGate')?.classList.add('hidden');
+      await ccHydrate();
+      showToast(`Selamat datang, ${out.user.nama}!`);
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Masuk ke Sistem';
+    }
+  };
+
+  window.ccLogout = async () => {
+    try { await ccApi('logout'); } catch (_) {}
+    sessionStorage.removeItem(CC_TOKEN_KEY);
+    _ccHydrated = false;
+    document.getElementById('ccCloudActions')?.classList.add('hidden');
+    document.getElementById('ccLoginGate')?.classList.remove('hidden');
+    ccSetCloudBadge('Keluar', 'bg-amber-400');
+  };
+
+  window.ccManualRefresh = async () => {
+    try {
+      await ccHydrate();
+      showToast('Data terbaru berhasil disinkronkan dari Google Sheets.');
+    } catch (err) {
+      showToast('Gagal sinkronisasi: ' + err.message);
+    }
+  };
+
+  // Wrap bukaKonfirmasi supaya aksi hapus/reset sync SETELAH user klik "Ya, Lanjutkan"
+  const origBukaKonfirmasi = window.bukaKonfirmasi;
+  if (typeof origBukaKonfirmasi === 'function') {
+    window.bukaKonfirmasi = function (title, message, onConfirm) {
+      const pending = _ccPendingConfirm;
+      _ccPendingConfirm = null;
+      return origBukaKonfirmasi(title, message, () => {
+        if (typeof onConfirm === 'function') onConfirm();
+        if (pending) ccQueueSync(pending.tabs || [], pending.cfgs || []);
+      });
+    };
+  }
+
+  function wrapSync(fnName, tabs = [], cfgs = [], isConfirm = false) {
+    const orig = window[fnName];
+    if (typeof orig !== 'function') return;
+    window[fnName] = function (...args) {
+      if (isConfirm) _ccPendingConfirm = { tabs, cfgs };
+      const res = orig.apply(this, args);
+      if (!isConfirm) ccQueueSync(tabs, cfgs);
+      _ccPendingConfirm = null;
+      return res;
+    };
+  }
+
+  // ===== Hook Otomatis Semua Modul Keperawatan, Home Visit, Petty Cash, Keuangan, CS, Fonnte, Dokumen =====
+  const SYNC_MAP = [
+    ['simpanPermintaan', ['Permintaan'], []],
+    ['updatePermintaanField', ['Permintaan'], []],
+    ['ubahHariPermintaan', ['Permintaan'], []],
+    ['simpanCatatanPermintaanInline', ['Permintaan'], []],
+    ['ubahBulanMulai', [], ['absensiBulan']],
+    ['perpanjangBulan', [], ['absensiBulan']],
+    ['siklusAbsensi', ['Absensi'], []],
+    ['simpanAbsKeterangan', [], ['absensiKeterangan']],
+    ['simpanLaporan', ['Laporan'], []],
+    ['simpanQuickCase', ['Laporan'], []],
+    ['simpanPerawatBaru', ['Perawat'], []],
+    ['simpanKpPasien', ['Pasien_Keperawatan'], []],
+    ['simpanPenugasan', ['Penugasan', 'Perawat'], []],
+    ['hentikanPenugasan', ['Penugasan', 'Perawat'], []],
+    ['lakukanRotasi', ['Rotasi', 'Absensi', 'Perawat'], ['absensiKeterangan']],
+    ['simpanGajiEditCard', [], ['gajiManualOverrides']],
+    ['resetGajiCardToAuto', [], ['gajiManualOverrides']],
+    ['resetEditBarisGaji', [], ['gajiManualOverrides']],
+    ['ajukanGajiDariTabel', ['Gaji'], []],
+    ['simpanEditRiwayatGaji', ['Gaji', 'Kasbon'], []],
+    ['siklusStatusGaji', ['Gaji', 'Kasbon'], []],
+    ['simpanPengajuanKasbon', ['Kasbon'], []],
+    ['keputusanKasbon', ['Kasbon'], []],
+    ['simpanSeragam', ['Seragam'], []],
+    ['simpanPengaturanGaji', [], ['pengaturan']],
+    ['simpanGajiManual', ['Gaji'], []],
+    ['simpanHvPasien', ['HV_Pasien'], []],
+    ['simpanHvJadwal', ['HV_Jadwal'], []],
+    ['selesaikanHvJadwal', ['HV_Jadwal', 'HV_Jadwal_Selesai'], []],
+    ['kembalikanHvJadwal', ['HV_Jadwal', 'HV_Jadwal_Selesai'], []],
+    ['simpanHvInv', ['HV_Invoice'], []],
+    ['ubahStatusHvInv', ['HV_Invoice'], []],
+    ['savePcKategori', [], ['pcKategori']],
+    ['saveKeuTemplateToStorage', [], ['keuInvoiceTemplate']],
+    ['simpanKeuInvForm', ['Keu_Sales', 'Keu_Jurnal'], []],
+    ['simpanInlineEditKeuNama', ['Keu_Sales'], []],
+    ['ubahStatusKeuSales', ['Keu_Sales', 'Keu_Jurnal'], []],
+    ['buatInvoicePerpanjangKeu', ['Keu_Sales', 'Keu_Perpanjang'], []],
+    ['simpanKeuJurnal', ['Keu_Jurnal'], []],
+    ['updateJatuhTempoPasienKeu', ['Pasien_Keperawatan'], []],
+    ['simpanCsTiket', ['CS_Tickets'], []],
+    ['ubahStatusCsTiket', ['CS_Tickets'], []],
+    ['saveFnState', ['Fonnte_Rules', 'Fonnte_Kontak', 'Fonnte_Logs'], ['fnConfig']],
+    ['saveDokState', ['Dokumen_Arsip'], ['dokConfig']]
+  ];
+  SYNC_MAP.forEach(([fn, t, c]) => wrapSync(fn, t, c, false));
+
+  // Hook aksi yang memakai modal konfirmasi (bukaKonfirmasi)
+  const CONFIRM_MAP = [
+    ['hapusPermintaan', ['Permintaan'], []],
+    ['hapusPerawat', ['Perawat', 'Penugasan'], []],
+    ['hapusKpPasien', ['Pasien_Keperawatan'], []],
+    ['mintaResetAllGajiManual', [], ['gajiManualOverrides']],
+    ['hapusRiwayatGaji', ['Gaji'], []],
+    ['hapusHvPasien', ['HV_Pasien'], []],
+    ['hapusHvJadwalSelesai', ['HV_Jadwal_Selesai'], []],
+    ['hapusHvInv', ['HV_Invoice'], []],
+    ['hapusPcTransaksi', ['PC_Transaksi'], []],
+    ['hapusKeuSales', ['Keu_Sales'], []],
+    ['hapusCsTiket', ['CS_Tickets'], []],
+    ['hapusDokArsip', ['Dokumen_Arsip'], []]
+  ];
+  CONFIRM_MAP.forEach(([fn, t, c]) => wrapSync(fn, t, c, true));
+
+  // Guard nominal Petty Cash agar selalu valid angka > 0
+  const origSimpanPc = window.simpanPcTransaksi;
+  if (typeof origSimpanPc === 'function') {
+    window.simpanPcTransaksi = function (e) {
+      const raw = String(document.getElementById('pcNominal')?.value || '').trim();
+      const num = parseInt(raw.replace(/[^\d-]/g, ''), 10);
+      if (isNaN(num) || num <= 0) {
+        if (e) e.preventDefault();
+        return showToast('Nominal Petty Cash harus berupa angka lebih dari 0.');
+      }
+      document.getElementById('pcNominal').value = String(num);
+      const res = origSimpanPc.call(this, e);
+      ccQueueSync(['PC_Transaksi'], []);
+      return res;
+    };
+  }
+
+  // Override simpanHvAsesmen: upload tanda tangan canvas ke Google Drive agar tidak melebihi batas 50K char sel Sheets
+  const origSimpanHvAsesmen = window.simpanHvAsesmen;
+  window.simpanHvAsesmen = async function (e) {
+    e.preventDefault();
+    const nama = document.getElementById('asNamaPasien').value.trim();
+    if (!nama) return showToast('Nama pasien wajib diisi.');
+    const ttdP = getHvSignatureDataUrl('perawat');
+    const ttdK = getHvSignatureDataUrl('pasien');
+    let urlP = ttdP, urlK = ttdK;
+
+    if (_ccHydrated && ccHasSession()) {
+      showToast('Menyimpan asesmen & mengunggah tanda tangan ke Drive...');
+      try {
+        if (ttdP && ttdP.startsWith('data:image')) {
+          urlP = (await ccApi('uploadAsset', { base64: ttdP, filename: `TTD_Perawat_${Date.now()}.png` })).result.url;
+        }
+        if (ttdK && ttdK.startsWith('data:image')) {
+          urlK = (await ccApi('uploadAsset', { base64: ttdK, filename: `TTD_Pasien_${Date.now()}.png` })).result.url;
+        }
+      } catch (err) {
+        showToast('Upload TTD ke Drive gagal: ' + err.message);
+        return;
+      }
+    }
+
+    const usia = parseInt(document.getElementById('asUsia').value, 10) || 0;
+    const alamat = document.getElementById('asAlamat').value.trim();
+    const diagnosa = document.getElementById('asDiagnosa').value.trim();
+    const tgl = document.getElementById('asTanggal').value || TODAY_ISO;
+    const waktu = document.getElementById('asWaktu').value || '10:00';
+    const perawat = document.getElementById('asPerawat').value.trim();
+    const penandatanganPasien = (document.getElementById('asNamaPenandatanganPasien')?.value || '').trim() || nama;
+
+    const sudahAda = hvState.pasien.some(p => p.nama.toLowerCase() === nama.toLowerCase());
+    if (!sudahAda) {
+      hvState.pasien.unshift({
+        id: Date.now(), nama, usia, jk: hvState.pills.asJK || 'Perempuan',
+        wa: '-', pj: penandatanganPasien !== nama ? penandatanganPasien : '-',
+        alamat: alamat || '-', diagnosa: diagnosa || '-'
+      });
+    }
+    hvState.asesmen.unshift({
+      id: Date.now() + 1, tgl, waktu, perawat, pasien: nama, usia, diagnosa,
+      kontrol: document.getElementById('asKontrol').value.trim(),
+      berikut: document.getElementById('asBerikut').value.trim(),
+      catatan: document.getElementById('asCatatan').value.trim(),
+      penandatanganPasien, ttdPerawat: urlP, ttdPasien: urlK
+    });
+    clearHvSignature('perawat', true);
+    clearHvSignature('pasien', true);
+    showToast(`Asesmen klinis ${nama} tersimpan${!sudahAda ? ' & pasien baru ditambahkan otomatis' : ''}.`);
+    renderHomeVisitAll();
+    ccQueueSync(['HV_Asesmen', 'HV_Pasien'], []);
+  };
+
+  // Override handleKeuLogoUpload: simpan logo di Google Drive, bukan Base64 di sel Sheets
+  window.handleKeuLogoUpload = function (event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024 * 2) return showToast('Ukuran logo maksimal 2 MB.');
+    const reader = new FileReader();
+    reader.onload = async () => {
+      let logoUrl = String(reader.result || '');
+      if (_ccHydrated && ccHasSession() && logoUrl.startsWith('data:image')) {
+        try {
+          showToast('Mengunggah logo invoice ke Google Drive...');
+          logoUrl = (await ccApi('uploadAsset', { base64: logoUrl, filename: `Logo_Invoice_${Date.now()}.png` })).result.url;
+        } catch (err) {
+          return showToast('Gagal unggah logo ke Drive: ' + err.message);
+        }
+      }
+      keuInvoiceTemplate.logoDataUrl = logoUrl;
+      saveKeuTemplateToStorage();
+      renderKeuTemplateLivePreview();
+      showToast('Logo perusahaan berhasil dipasang di invoice.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Override Admin Users agar hash password dilakukan di sisi server (Code.gs)
+  window.simpanAdminUser = async function (e) {
+    e.preventDefault();
+    const nama = document.getElementById('admNama').value.trim();
+    const email = document.getElementById('admEmail').value.trim();
+    const role = document.getElementById('admRole').value;
+    const wa = document.getElementById('admWa')?.value.trim() || '';
+    const password = document.getElementById('admPassword')?.value || '';
+    if (_ccHydrated && ccHasSession()) {
+      try {
+        const out = await ccApi('upsertAdminUser', { user: { nama, email, wa, role, password, status: 'Aktif' } });
+        adminUsers.unshift(out.result.user);
+      } catch (err) {
+        return showToast('Gagal menambah akun: ' + err.message);
+      }
+    } else {
+      adminUsers.unshift({ id: Date.now(), nama, email, wa, role, status: 'Aktif' });
+    }
+    e.target.reset();
+    tutupModal('modalAdminUser');
+    showToast('Akun admin / staf baru ditambahkan.');
+    renderAdminAll();
+  };
+
+  window.toggleStatusAdminUser = async function (id) {
+    if (_ccHydrated && ccHasSession()) {
+      try {
+        const out = await ccApi('toggleAdminUser', { id });
+        const u = adminUsers.find(x => x.id === id);
+        if (u) u.status = out.result.status;
+      } catch (err) {
+        return showToast('Gagal ubah status: ' + err.message);
+      }
+    } else {
+      const u = adminUsers.find(x => x.id === id);
+      if (u) u.status = u.status === 'Aktif' ? 'Nonaktif' : 'Aktif';
+    }
+    renderAdminAll();
+  };
+
+  window.hapusAdminUser = function (id) {
+    origBukaKonfirmasi('Hapus Akun?', 'Akun staf ini akan dihapus dari panel admin.', async () => {
+      if (_ccHydrated && ccHasSession()) {
+        try {
+          await ccApi('deleteAdminUser', { id });
+        } catch (err) {
+          return showToast('Gagal menghapus akun: ' + err.message);
+        }
+      }
+      adminUsers = adminUsers.filter(x => x.id !== id);
+      renderAdminAll();
+    });
+  };
+
+  window.simpanPengaturanAdmin = function (e) {
+    e.preventDefault();
+    ccQueueSync([], ['companySettings']);
+    showToast(`Pengaturan instansi "${document.getElementById('admSetNama').value.trim()}" tersimpan.`);
+  };
+
+  // Override Fonnte Live agar menggunakan FONNTE_TOKEN dari server (bukan token di browser)
+  const origDispatchFonnte = window.dispatchFonnteApi;
+  window.dispatchFonnteApi = async function (targets, message, delaySec, scheduleUnix = 0) {
+    if (_ccHydrated && ccHasSession() && fnState.config.mode === 'live') {
+      const cleanTargets = (targets || []).map(normalisasiTargetFonnte).filter(Boolean);
+      if (!cleanTargets.length) return { ok: false, simulated: false, detail: 'Tidak ada tujuan valid.' };
+      try {
+        const out = await ccApi('sendFonnte', {
+          targets: cleanTargets,
+          message,
+          delay: delaySec || fnState.config.delay || 3,
+          scheduleUnix,
+          ruleName: 'Web App'
+        });
+        return { ok: !!out.result.ok, simulated: false, detail: out.result.detail || 'Terkirim via server.' };
+      } catch (err) {
+        return { ok: false, simulated: false, detail: err.message };
+      }
+    }
+    return origDispatchFonnte(targets, message, delaySec, scheduleUnix);
+  };
+
+  // Override Dokumen Drive Test & Generate agar lewat proxy aman /api/gas
+  const origUjiDok = window.ujiKoneksiDokDrive;
+  window.ujiKoneksiDokDrive = async function () {
+    const customUrl = (document.getElementById('dokCfgWebhookUrl')?.value || '').trim();
+    if (_ccHydrated && ccHasSession() && !customUrl) {
+      const box = document.getElementById('dokCfgTestStatus');
+      try {
+        const out = await ccApi('testDrive', { folderId: document.getElementById('dokCfgFolderId')?.value.trim() || '' });
+        if (box) {
+          box.className = 'p-3 rounded-xl text-[11px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800';
+          box.textContent = out.message || 'Koneksi Drive aktif via server Vercel/Apps Script!';
+          box.classList.remove('hidden');
+        }
+      } catch (err) {
+        if (box) {
+          box.className = 'p-3 rounded-xl text-[11px] font-semibold bg-rose-50 border border-rose-200 text-rose-700';
+          box.textContent = 'Gagal cek Drive: ' + err.message;
+          box.classList.remove('hidden');
+        }
+      }
+      return;
+    }
+    return origUjiDok();
+  };
+
+  const origSubmitDok = window.submitGenerateDokumen;
+  window.submitGenerateDokumen = async function (e) {
+    if (_ccHydrated && ccHasSession() && dokState.config.mode === 'live' && !dokState.config.webhookUrl) {
+      e.preventDefault();
+      const d = collectDokFormData();
+      if (!d.namaLengkap) return showToast('Nama lengkap wajib diisi.');
+      const meta = DOK_META[dokCurrentType];
+      const tplId = extractGoogleDriveId((dokState.templates[dokCurrentType] || {}).docUrl);
+      const folderId = extractGoogleDriveId(dokState.config.folderId);
+      const fileName = `${meta.label} - ${d.namaLengkap} (${d.noDokumen.replace(/\//g, '-')})`;
+      const exportPdf = !!document.getElementById('dokExportPdfCheck')?.checked;
+      const placeholders = buildDokumenPlaceholderMap(dokCurrentType, d);
+      const record = {
+        id: Date.now(), type: dokCurrentType, noDokumen: d.noDokumen, nama: d.namaLengkap,
+        tanggal: d.tanggalSurat, createdAt: formatTglIndo(TODAY_ISO), status: 'Memproses...',
+        mode: 'live', docUrl: '', pdfUrl: '', data: d
+      };
+      showToast('Membuat salinan Google Docs & PDF di Drive...');
+      try {
+        const out = await ccApi('generateDocument', {
+          docType: dokCurrentType, templateId: tplId, folderId, fileName, exportPdf,
+          data: placeholders, arsipRecord: record
+        });
+        record.status = 'Tersimpan Google Drive';
+        record.docUrl = out.result.docUrl || '';
+        record.pdfUrl = out.result.pdfUrl || '';
+        dokState.arsip.unshift(record);
+        saveDokState();
+        resetDokForm(true);
+        renderDokumenAll();
+        lihatDokArsip(record.id);
+        showToast(`${meta.label} berhasil digenerate ke Google Drive!`);
+      } catch (err) {
+        showToast('Gagal generate Drive: ' + err.message);
+      }
+      return;
+    }
+    return origSubmitDok(e);
+  };
+
+  // Boot saat DOM siap (berjalan setelah initCaptenCareApp)
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+      ccPatchSidebarFooter();
+      ccPatchDateUI();
+      ccPatchAdminModal();
+      ccRenderAllModules();
+
+      if (!CC_IS_HTTP) {
+        ccSetCloudBadge('Mode Offline / Preview', 'bg-amber-400');
+        return;
+      }
+      if (sessionStorage.getItem(CC_TOKEN_KEY)) {
+        ccHydrate().catch(() => {
+          document.getElementById('ccLoginGate')?.classList.remove('hidden');
+        });
+      } else {
+        document.getElementById('ccLoginGate')?.classList.remove('hidden');
+      }
+    }, 50);
+  });
+})();
+</script>
+<!-- ==================== END CLOUD BRIDGE ==================== -->
 </body>
 </html>
