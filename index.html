@@ -13098,77 +13098,70 @@ function jsonOut(obj) {
     const cfg = d.App_Config || {};
     _ccUser = out.user || null;
 
-    // Gunakan data dari Google Sheets walaupun kosong (0 baris)
-    if (Array.isArray(d.Perawat)) state.perawat = d.Perawat;
-    if (Array.isArray(d.Pasien_Keperawatan)) state.pasienKp = d.Pasien_Keperawatan;
-    if (Array.isArray(d.Penugasan)) state.penugasan = d.Penugasan;
-    if (Array.isArray(d.Rotasi)) state.rotasi = d.Rotasi.map(r => r.dataJson || r);
-    if (Array.isArray(d.Permintaan)) state.permintaan = d.Permintaan;
-    if (Array.isArray(d.Laporan)) state.laporan = d.Laporan;
-    if (Array.isArray(d.Kasbon)) state.kasbon = d.Kasbon;
-    if (Array.isArray(d.Seragam)) state.seragam = d.Seragam;
-    if (Array.isArray(d.Gaji)) state.gaji = d.Gaji;
-    if (Array.isArray(d.Absensi)) state.absensiData = ccRowsToAbsensiMap(d.Absensi);
+    // Paksa semua modul ikut data Google Sheets (jika kosong di Sheet, jadikan [])
+    state.perawat = Array.isArray(d.Perawat) ? d.Perawat : [];
+    state.pasienKp = Array.isArray(d.Pasien_Keperawatan) ? d.Pasien_Keperawatan : [];
+    state.penugasan = Array.isArray(d.Penugasan) ? d.Penugasan : [];
+    state.rotasi = Array.isArray(d.Rotasi) ? d.Rotasi.map(r => r.dataJson || r) : [];
+    state.permintaan = Array.isArray(d.Permintaan) ? d.Permintaan : [];
+    state.laporan = Array.isArray(d.Laporan) ? d.Laporan : [];
+    state.kasbon = Array.isArray(d.Kasbon) ? d.Kasbon : [];
+    state.seragam = Array.isArray(d.Seragam) ? d.Seragam : [];
+    state.gaji = Array.isArray(d.Gaji) ? d.Gaji : [];
+    state.absensiData = Array.isArray(d.Absensi) ? ccRowsToAbsensiMap(d.Absensi) : {};
 
     if (cfg.pengaturan) state.pengaturan = cfg.pengaturan;
     if (cfg.absensiKeterangan) state.absensiKeterangan = cfg.absensiKeterangan;
     if (cfg.absensiBulan?.length) state.absensiBulan = cfg.absensiBulan;
     if (cfg.gajiManualOverrides) state.gajiManualOverrides = cfg.gajiManualOverrides;
 
-    if (Array.isArray(d.HV_Pasien)) hvState.pasien = d.HV_Pasien;
-    if (Array.isArray(d.HV_Jadwal)) hvState.jadwal = d.HV_Jadwal;
-    if (Array.isArray(d.HV_Jadwal_Selesai)) hvState.jadwalSelesai = d.HV_Jadwal_Selesai;
-    if (Array.isArray(d.HV_Asesmen)) hvState.asesmen = d.HV_Asesmen;
-    if (Array.isArray(d.HV_Invoice)) hvState.invoice = d.HV_Invoice.map(inv => ({ ...inv, items: inv.itemsJson || [] }));
+    hvState.pasien = Array.isArray(d.HV_Pasien) ? d.HV_Pasien : [];
+    hvState.jadwal = Array.isArray(d.HV_Jadwal) ? d.HV_Jadwal : [];
+    hvState.jadwalSelesai = Array.isArray(d.HV_Jadwal_Selesai) ? d.HV_Jadwal_Selesai : [];
+    hvState.asesmen = Array.isArray(d.HV_Asesmen) ? d.HV_Asesmen : [];
+    hvState.invoice = Array.isArray(d.HV_Invoice) ? d.HV_Invoice.map(inv => ({ ...inv, items: inv.itemsJson || [] })) : [];
 
     if (cfg.pcKategori?.length) pcState.kategori = cfg.pcKategori;
-    if (Array.isArray(d.PC_Transaksi)) pcState.transaksi = d.PC_Transaksi;
+    pcState.transaksi = Array.isArray(d.PC_Transaksi) ? d.PC_Transaksi : [];
 
-    if (Array.isArray(d.Keu_Sales)) keuSalesList = d.Keu_Sales.map(s => ({ ...s, items: s.itemsJson || [] }));
-    if (Array.isArray(d.Keu_Perpanjang)) keuPerpanjangList = d.Keu_Perpanjang;
-    if (Array.isArray(d.Keu_Jurnal)) keuJurnalList = d.Keu_Jurnal;
+    keuSalesList = Array.isArray(d.Keu_Sales) ? d.Keu_Sales.map(s => ({ ...s, items: s.itemsJson || [] })) : [];
+    keuPerpanjangList = Array.isArray(d.Keu_Perpanjang) ? d.Keu_Perpanjang : [];
+    keuJurnalList = Array.isArray(d.Keu_Jurnal) ? d.Keu_Jurnal : [];
     if (cfg.keuInvoiceTemplate) keuInvoiceTemplate = { ...DEFAULT_KEU_INVOICE_TEMPLATE, ...cfg.keuInvoiceTemplate };
 
     if (d.Admin_Users?.length) adminUsers = d.Admin_Users;
-    if (Array.isArray(d.CS_Tickets)) csTickets = d.CS_Tickets;
+    csTickets = Array.isArray(d.CS_Tickets) ? d.CS_Tickets : [];
 
     if (cfg.dokConfig) {
       dokState.config = { ...dokState.config, ...(cfg.dokConfig.config || {}) };
       dokState.templates = { ...dokState.templates, ...(cfg.dokConfig.templates || {}) };
     }
-    if (Array.isArray(d.Dokumen_Arsip)) {
-      dokState.arsip = d.Dokumen_Arsip.map(a => ({ ...a, data: a.dataJson || {} }));
-    }
+    dokState.arsip = Array.isArray(d.Dokumen_Arsip)
+      ? d.Dokumen_Arsip.map(a => ({ ...a, data: a.dataJson || {} }))
+      : [];
 
     if (cfg.fnConfig) {
       fnState.masterActive = cfg.fnConfig.masterActive !== false;
       fnState.config = { ...fnState.config, ...(cfg.fnConfig.config || {}), token: '' };
     }
-    if (Array.isArray(d.Fonnte_Rules)) {
-      fnState.rules =
-  window.ccHandleLogin = async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('ccLoginBtn');
-    const errEl = document.getElementById('ccLoginErr');
-    errEl.classList.add('hidden');
-    btn.disabled = true;
-    btn.textContent = 'Memverifikasi...';
-    try {
-      const email = document.getElementById('ccLoginEmail').value.trim();
-      const password = document.getElementById('ccLoginPass').value;
-      const out = await ccApi('login', { email, password });
-      sessionStorage.setItem(CC_TOKEN_KEY, out.sessionToken);
-      document.getElementById('ccLoginGate')?.classList.add('hidden');
-      await ccHydrate();
-      showToast(`Selamat datang, ${out.user.nama}!`);
-    } catch (err) {
-      errEl.textContent = err.message;
-      errEl.classList.remove('hidden');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Masuk ke Sistem';
+    fnState.rules = Array.isArray(d.Fonnte_Rules)
+      ? d.Fonnte_Rules.map(r => ({ ...r, days: Array.isArray(r.daysJson) ? r.daysJson : [1, 2, 3, 4, 5] }))
+      : [];
+    fnState.kontak = Array.isArray(d.Fonnte_Kontak) ? d.Fonnte_Kontak : [];
+    fnState.logs = Array.isArray(d.Fonnte_Logs) ? d.Fonnte_Logs : [];
+
+    if (cfg.companySettings) {
+      const s = cfg.companySettings;
+      if (document.getElementById('admSetNama') && s.nama) document.getElementById('admSetNama').value = s.nama;
+      if (document.getElementById('admSetWa') && s.wa) document.getElementById('admSetWa').value = s.wa;
+      if (document.getElementById('admSetEmail') && s.email) document.getElementById('admSetEmail').value = s.email;
     }
-  };
+
+    _ccHydrated = true;
+    document.getElementById('ccCloudActions')?.classList.remove('hidden');
+    ccSetCloudBadge(`Live • ${(_ccUser?.nama || 'Tim').split(' ')[0]}`, 'bg-emerald-500');
+    ccRenderAllModules();
+  }
 
   window.ccLogout = async () => {
     try { await ccApi('logout'); } catch (_) {}
