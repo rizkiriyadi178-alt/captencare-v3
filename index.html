@@ -13707,6 +13707,46 @@ function jsonOut(obj) {
     return origSubmitDok(e);
   };
 
+  // Kosongkan data dummy bawaan HTML sebelum halaman sempat dirender
+  if (CC_IS_HTTP) {
+    window.initDefaultAbsensi = function () {};
+    if (typeof state !== 'undefined' && state) {
+      state.perawat = [];
+      state.pasienKp = [];
+      state.penugasan = [];
+      state.rotasi = [];
+      state.permintaan = [];
+      state.laporan = [];
+      state.kasbon = [];
+      state.seragam = [];
+      state.gaji = [];
+      state.absensiData = {};
+      state.absensiKeterangan = {};
+    }
+    if (typeof hvState !== 'undefined' && hvState) {
+      hvState.pasien = [];
+      hvState.jadwal = [];
+      hvState.jadwalSelesai = [];
+      hvState.asesmen = [];
+      hvState.invoice = [];
+    }
+    if (typeof pcState !== 'undefined' && pcState) pcState.transaksi = [];
+    if (typeof keuSalesList !== 'undefined') keuSalesList = [];
+    if (typeof keuPerpanjangList !== 'undefined') keuPerpanjangList = [];
+    if (typeof keuJurnalList !== 'undefined') keuJurnalList = [];
+    if (typeof csTickets !== 'undefined') csTickets = [];
+    if (typeof dokState !== 'undefined' && dokState) dokState.arsip = [];
+
+    // Jika sudah ada cache data asli di browser, langsung muat sebelum render pertama
+    try {
+      const rawCache = localStorage.getItem(CC_CACHE_KEY);
+      if (rawCache) {
+        const cached = JSON.parse(rawCache);
+        if (cached && cached.data) ccApplyData(cached.data, cached.user);
+      }
+    } catch (_) {}
+  }
+
   // Boot saat DOM siap (berjalan setelah initCaptenCareApp)
   window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
@@ -13728,7 +13768,6 @@ function jsonOut(obj) {
       }
     }, 50);
   });
-})();
 </script>
 <!-- ==================== END CLOUD BRIDGE ==================== -->
   
