@@ -13563,5 +13563,170 @@ function jsonOut(obj) {
 })();
 </script>
 <!-- ==================== END CLOUD BRIDGE ==================== -->
+  <script>
+(() => {
+  if (typeof window.ccApi !== 'function') return;
+
+  const SESSION_KEY = 'cc_session_token_v1';
+  let chain = Promise.resolve();
+
+  function runQueued(fn) {
+    chain = chain.then(fn).catch(err => {
+      if (typeof showToast === 'function') showToast('Sync gagal: ' + (err?.message || err));
+    });
+    return chain;
+  }
+
+  // 1. Paksa semua tab dari Sheets dipakai walau 0 baris (setelah loadAll sukses)
+  const origFetch = window.fetch;
+  window.fetch = async function (url, opts = {}) {
+    const res = await origFetch.call(this, url, opts);
+    if (String(url).includes('/api/gas') && opts.body) {
+      try {
+        const req = JSON.parse(opts.body);
+        if (req.action === 'loadAll') {
+          const clone = res.clone();
+          const json = await clone.json();
+          if (json && json.ok && json.data) {
+            window.__CC_LOADED_TABS__ = new Set(Object.keys(json.data));
+          }
+        }
+      } catch (_) {}
+    }
+    return res;
+  };
+
+  // 2. Wrap fungsi tambah/edit/hapus utama agar selalu sync ke Sheets
+  const TAB_HOOKS = {
+    simpanPermintaan: ['Permintaan'],
+    updatePermintaanField: ['Permintaan'],
+    ubahHariPermintaan: ['Permintaan'],
+    simpanCatatanPermintaanInline: ['Permintaan'],
+    siklusAbsensi: ['Absensi'],
+    simpanLaporan: ['Laporan'],
+    simpanQuickCase: ['Laporan'],
+    simpanPerawatBaru: ['Perawat'],
+    simpanKpPasien: ['Pasien_Keperawatan'],
+    simpanPenugasan: ['Penugasan', 'Perawat'],
+    hentikanPenugasan: ['Penugasan', 'Perawat'],
+    lakukanRotasi: ['Rotasi', 'Absensi', 'Perawat'],
+    simpanPengajuanKasbon: ['Kasbon'],
+    keputusanKasbon: ['Kasbon'],
+    simpanSeragam: ['Seragam'],
+    simpanGajiManual: ['Gaji'],
+    ajukanGajiDariTabel: ['Gaji'],
+    simpanEditRiwayatGaji: ['Gaji', 'Kasbon'],
+    siklusStatusGaji: ['Gaji', 'Kasbon'],
+    simpanHvPasien: ['HV_Pasien'],
+    simpanHvJadwal: ['HV_Jadwal'],
+    selesaikanHvJadwal: ['HV_Jadwal', 'HV_Jadwal_Selesai'],
+    kembalikanHvJadwal: ['HV_Jadwal', 'HV_Jadwal_Selesai'],
+    simpanHvInv: ['HV_Invoice'],
+    ubahStatusHvInv: ['HV_Invoice'],
+    simpanPcTransaksi: ['PC_Transaksi'],
+    simpanKeuInvForm: ['Keu_Sales', 'Keu_Jurnal'],
+    simpanInlineEditKeuNama: ['Keu_Sales'],
+    ubahStatusKeuSales: ['Keu_Sales', 'Keu_Jurnal'],
+    buatInvoicePerpanjangKeu: ['Keu_Sales', 'Keu_Perpanjang'],
+    simpanKeuJurnal: ['Keu_Jurnal'],
+    simpanCsTiket: ['CS_Tickets'],
+    ubahStatusCsTiket: ['CS_Tickets']
+  };
+
+  const DELETE_META = {
+    hapusPermintaan: { tab: 'Permintaan', stateArr: () => state.permintaan },
+    hapusPerawat: { tab: 'Perawat', stateArr: () => state.perawat },
+    hapusKpPasien: { tab: 'Pasien_Keperawatan', stateArr: () => state.pasienKp },
+    hapusRiwayatGaji: { tab: 'Gaji', stateArr: () => state.gaji },
+    hapusHvPasien: { tab: 'HV_Pasien', stateArr: () => hvState.pasien },
+    hapusHvJadwalSelesai: { tab: 'HV_Jadwal_Selesai', stateArr: () => hvState.jadwalSelesai },
+    hapusHvInv: { tab: 'HV_Invoice', stateArr: () => hvState.invoice },
+    hapusPcTransaksi: { tab: 'PC_Transaksi', stateArr: () => pcState.transaksi },
+    hapusKeuSales: { tab: 'Keu_Sales', stateArr: () => keuSalesList },
+    hapusCsTiket: { tab: 'CS_Tickets', stateArr: () => csTickets },
+    hapusDokArsip: { tab: 'Dokumen_Arsip', stateArr: () => dokState.arsip }
+  };
+
+  function getTabRows(tab) {
+    const map = {
+      Perawat: () => state.perawat,
+      Pasien_Keperawatan: () => state.pasienKp,
+      Penugasan: () => state.penugasan,
+      Rotasi: () => (state.rotasi || []).map((r, i) => ({ id: r.id || i + 1, dataJson: r })),
+      Permintaan: () => state.permintaan,
+      Laporan: () => state.laporan,
+      Kasbon: () => state.kasbon,
+      Seragam: () => state.seragam,
+      Gaji: () => state.gaji,
+      Absensi: () => Object.entries(state.absensiData || {}).map(([key, status]) => {
+        const i = String(key).indexOf('_');
+        return { key, perawatId: i > 0 ? key.slice(0, i) : '', tanggal: i > 0 ? key.slice(i + 1) : '', status };
+      }),
+      HV_Pasien: () => hvState.pasien,
+      HV_Jadwal: () => hvState.jadwal,
+      HV_Jadwal_Selesai: () => hvState.jadwalSelesai,
+      HV_Asesmen: () => hvState.asesmen,
+      HV_Invoice: () => hvState.invoice.map(x => ({ ...x, itemsJson: x.items || [] })),
+      PC_Transaksi: () => pcState.transaksi,
+      Keu_Sales: () => keuSalesList.map(x => ({ ...x, itemsJson: x.items || [] })),
+      Keu_Perpanjang: () => keuPerpanjangList,
+      Keu_Jurnal: () => keuJurnalList,
+      CS_Tickets: () => csTickets,
+      Dokumen_Arsip: () => dokState.arsip.map(x => ({ ...x, dataJson: x.data || {} }))
+    };
+    return map[tab] ? map[tab]() : null;
+  }
+
+  function syncTabsNow(tabs) {
+    if (!sessionStorage.getItem(SESSION_KEY)) return;
+    const payload = {};
+    tabs.forEach(t => {
+      const rows = getTabRows(t);
+      if (rows !== null) payload[t] = rows;
+    });
+    if (!Object.keys(payload).length) return;
+    return runQueued(() => window.ccApi('syncTabs', { tabs: payload, config: {} }));
+  }
+
+  Object.entries(TAB_HOOKS).forEach(([fn, tabs]) => {
+    const orig = window[fn];
+    if (typeof orig !== 'function') return;
+    window[fn] = function (...args) {
+      const out = orig.apply(this, args);
+      syncTabsNow(tabs);
+      return out;
+    };
+  });
+
+  let pendingDel = null;
+  Object.entries(DELETE_META).forEach(([fn, meta]) => {
+    const orig = window[fn];
+    if (typeof orig !== 'function') return;
+    window[fn] = function (id, ...rest) {
+      pendingDel = { id, tab: meta.tab };
+      return orig.call(this, id, ...rest);
+    };
+  });
+
+  const origConfirm = window.bukaKonfirmasi;
+  if (typeof origConfirm === 'function') {
+    window.bukaKonfirmasi = function (title, message, onConfirm) {
+      const del = pendingDel;
+      pendingDel = null;
+      return origConfirm.call(this, title, message, () => {
+        if (typeof onConfirm === 'function') onConfirm();
+        if (!del || !sessionStorage.getItem(SESSION_KEY)) return;
+        runQueued(async () => {
+          await window.ccApi('deleteRow', { tab: del.tab, keyValue: del.id, keyField: 'id' });
+          const rows = getTabRows(del.tab);
+          if (rows !== null) {
+            await window.ccApi('syncTabs', { tabs: { [del.tab]: rows }, config: {} });
+          }
+        });
+      });
+    };
+  }
+})();
+</script>
 </body>
 </html>
