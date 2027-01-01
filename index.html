@@ -13092,75 +13092,119 @@ function jsonOut(obj) {
   }
 
  async function ccHydrate() {
-    ccSetCloudBadge('Memuat Data...', 'bg-sky-400');
-    const out = await ccApi('loadAll');
-    const d = out.data || {};
-    const cfg = d.App_Config || {};
-    _ccUser = out.user || null;
+    try {
+      ccSetCloudBadge('Memuat Data...', 'bg-sky-400');
+      const out = await ccApi('loadAll');
+      const d = (out && out.data) ? out.data : {};
+      const cfg = d.App_Config || {};
+      _ccUser = (out && out.user) ? out.user : null;
 
-    // Paksa semua modul ikut data Google Sheets (jika kosong di Sheet, jadikan [])
-    state.perawat = Array.isArray(d.Perawat) ? d.Perawat : [];
-    state.pasienKp = Array.isArray(d.Pasien_Keperawatan) ? d.Pasien_Keperawatan : [];
-    state.penugasan = Array.isArray(d.Penugasan) ? d.Penugasan : [];
-    state.rotasi = Array.isArray(d.Rotasi) ? d.Rotasi.map(r => r.dataJson || r) : [];
-    state.permintaan = Array.isArray(d.Permintaan) ? d.Permintaan : [];
-    state.laporan = Array.isArray(d.Laporan) ? d.Laporan : [];
-    state.kasbon = Array.isArray(d.Kasbon) ? d.Kasbon : [];
-    state.seragam = Array.isArray(d.Seragam) ? d.Seragam : [];
-    state.gaji = Array.isArray(d.Gaji) ? d.Gaji : [];
-    state.absensiData = Array.isArray(d.Absensi) ? ccRowsToAbsensiMap(d.Absensi) : {};
+      // Modul Keperawatan
+      if (typeof state !== 'undefined' && state) {
+        state.perawat = Array.isArray(d.Perawat) ? d.Perawat : [];
+        state.pasienKp = Array.isArray(d.Pasien_Keperawatan) ? d.Pasien_Keperawatan : [];
+        state.penugasan = Array.isArray(d.Penugasan) ? d.Penugasan : [];
+        state.rotasi = Array.isArray(d.Rotasi) ? d.Rotasi.map(r => r.dataJson || r) : [];
+        state.permintaan = Array.isArray(d.Permintaan) ? d.Permintaan : [];
+        state.laporan = Array.isArray(d.Laporan) ? d.Laporan : [];
+        state.kasbon = Array.isArray(d.Kasbon) ? d.Kasbon : [];
+        state.seragam = Array.isArray(d.Seragam) ? d.Seragam : [];
+        state.gaji = Array.isArray(d.Gaji) ? d.Gaji : [];
+        state.absensiData = Array.isArray(d.Absensi) && typeof ccRowsToAbsensiMap === 'function'
+          ? ccRowsToAbsensiMap(d.Absensi)
+          : {};
 
-    if (cfg.pengaturan) state.pengaturan = cfg.pengaturan;
-    if (cfg.absensiKeterangan) state.absensiKeterangan = cfg.absensiKeterangan;
-    if (cfg.absensiBulan?.length) state.absensiBulan = cfg.absensiBulan;
-    if (cfg.gajiManualOverrides) state.gajiManualOverrides = cfg.gajiManualOverrides;
+        if (cfg.pengaturan) state.pengaturan = cfg.pengaturan;
+        if (cfg.absensiKeterangan) state.absensiKeterangan = cfg.absensiKeterangan;
+        if (Array.isArray(cfg.absensiBulan) && cfg.absensiBulan.length) state.absensiBulan = cfg.absensiBulan;
+        if (cfg.gajiManualOverrides) state.gajiManualOverrides = cfg.gajiManualOverrides;
+      }
 
-    hvState.pasien = Array.isArray(d.HV_Pasien) ? d.HV_Pasien : [];
-    hvState.jadwal = Array.isArray(d.HV_Jadwal) ? d.HV_Jadwal : [];
-    hvState.jadwalSelesai = Array.isArray(d.HV_Jadwal_Selesai) ? d.HV_Jadwal_Selesai : [];
-    hvState.asesmen = Array.isArray(d.HV_Asesmen) ? d.HV_Asesmen : [];
-    hvState.invoice = Array.isArray(d.HV_Invoice) ? d.HV_Invoice.map(inv => ({ ...inv, items: inv.itemsJson || [] })) : [];
+      // Modul Home Visit
+      if (typeof hvState !== 'undefined' && hvState) {
+        hvState.pasien = Array.isArray(d.HV_Pasien) ? d.HV_Pasien : [];
+        hvState.jadwal = Array.isArray(d.HV_Jadwal) ? d.HV_Jadwal : [];
+        hvState.jadwalSelesai = Array.isArray(d.HV_Jadwal_Selesai) ? d.HV_Jadwal_Selesai : [];
+        hvState.asesmen = Array.isArray(d.HV_Asesmen) ? d.HV_Asesmen : [];
+        hvState.invoice = Array.isArray(d.HV_Invoice)
+          ? d.HV_Invoice.map(inv => ({ ...inv, items: inv.itemsJson || [] }))
+          : [];
+      }
 
-    if (cfg.pcKategori?.length) pcState.kategori = cfg.pcKategori;
-    pcState.transaksi = Array.isArray(d.PC_Transaksi) ? d.PC_Transaksi : [];
+      // Modul Petty Cash
+      if (typeof pcState !== 'undefined' && pcState) {
+        if (Array.isArray(cfg.pcKategori) && cfg.pcKategori.length) pcState.kategori = cfg.pcKategori;
+        pcState.transaksi = Array.isArray(d.PC_Transaksi) ? d.PC_Transaksi : [];
+      }
 
-    keuSalesList = Array.isArray(d.Keu_Sales) ? d.Keu_Sales.map(s => ({ ...s, items: s.itemsJson || [] })) : [];
-    keuPerpanjangList = Array.isArray(d.Keu_Perpanjang) ? d.Keu_Perpanjang : [];
-    keuJurnalList = Array.isArray(d.Keu_Jurnal) ? d.Keu_Jurnal : [];
-    if (cfg.keuInvoiceTemplate) keuInvoiceTemplate = { ...DEFAULT_KEU_INVOICE_TEMPLATE, ...cfg.keuInvoiceTemplate };
+      // Modul Keuangan
+      if (typeof keuSalesList !== 'undefined') {
+        keuSalesList = Array.isArray(d.Keu_Sales)
+          ? d.Keu_Sales.map(s => ({ ...s, items: s.itemsJson || [] }))
+          : [];
+      }
+      if (typeof keuPerpanjangList !== 'undefined') {
+        keuPerpanjangList = Array.isArray(d.Keu_Perpanjang) ? d.Keu_Perpanjang : [];
+      }
+      if (typeof keuJurnalList !== 'undefined') {
+        keuJurnalList = Array.isArray(d.Keu_Jurnal) ? d.Keu_Jurnal : [];
+      }
+      if (cfg.keuInvoiceTemplate && typeof DEFAULT_KEU_INVOICE_TEMPLATE !== 'undefined') {
+        keuInvoiceTemplate = { ...DEFAULT_KEU_INVOICE_TEMPLATE, ...cfg.keuInvoiceTemplate };
+      }
 
-    if (d.Admin_Users?.length) adminUsers = d.Admin_Users;
-    csTickets = Array.isArray(d.CS_Tickets) ? d.CS_Tickets : [];
+      // Modul Admin & CS
+      if (Array.isArray(d.Admin_Users) && d.Admin_Users.length && typeof adminUsers !== 'undefined') {
+        adminUsers = d.Admin_Users;
+      }
+      if (typeof csTickets !== 'undefined') {
+        csTickets = Array.isArray(d.CS_Tickets) ? d.CS_Tickets : [];
+      }
 
-    if (cfg.dokConfig) {
-      dokState.config = { ...dokState.config, ...(cfg.dokConfig.config || {}) };
-      dokState.templates = { ...dokState.templates, ...(cfg.dokConfig.templates || {}) };
+      // Modul Dokumen
+      if (typeof dokState !== 'undefined' && dokState) {
+        if (cfg.dokConfig) {
+          dokState.config = { ...(dokState.config || {}), ...(cfg.dokConfig.config || {}) };
+          dokState.templates = { ...(dokState.templates || {}), ...(cfg.dokConfig.templates || {}) };
+        }
+        dokState.arsip = Array.isArray(d.Dokumen_Arsip)
+          ? d.Dokumen_Arsip.map(a => ({ ...a, data: a.dataJson || {} }))
+          : [];
+      }
+
+      // Modul Fonnte
+      if (typeof fnState !== 'undefined' && fnState) {
+        if (cfg.fnConfig) {
+          fnState.masterActive = cfg.fnConfig.masterActive !== false;
+          fnState.config = { ...(fnState.config || {}), ...(cfg.fnConfig.config || {}), token: '' };
+        }
+        fnState.rules = Array.isArray(d.Fonnte_Rules)
+          ? d.Fonnte_Rules.map(r => ({ ...r, days: Array.isArray(r.daysJson) ? r.daysJson : [1, 2, 3, 4, 5] }))
+          : [];
+        fnState.kontak = Array.isArray(d.Fonnte_Kontak) ? d.Fonnte_Kontak : [];
+        fnState.logs = Array.isArray(d.Fonnte_Logs) ? d.Fonnte_Logs : [];
+      }
+
+      if (cfg.companySettings) {
+        const s = cfg.companySettings;
+        if (document.getElementById('admSetNama') && s.nama) document.getElementById('admSetNama').value = s.nama;
+        if (document.getElementById('admSetWa') && s.wa) document.getElementById('admSetWa').value = s.wa;
+        if (document.getElementById('admSetEmail') && s.email) document.getElementById('admSetEmail').value = s.email;
+      }
+
+      _ccHydrated = true;
+      document.getElementById('ccCloudActions')?.classList.remove('hidden');
+      ccSetCloudBadge(`Live • ${(_ccUser?.nama || 'Tim').split(' ')[0]}`, 'bg-emerald-500');
+      if (typeof ccRenderAllModules === 'function') ccRenderAllModules();
+    } catch (err) {
+      console.error('CC_HYDRATE_ERR:', err);
+      ccSetCloudBadge('Gagal Muat', 'bg-rose-500');
+      if (typeof showToast === 'function') {
+        showToast('Gagal muat data: ' + (err.message || err));
+      } else {
+        alert('Gagal muat data: ' + (err.message || err));
+      }
     }
-    dokState.arsip = Array.isArray(d.Dokumen_Arsip)
-      ? d.Dokumen_Arsip.map(a => ({ ...a, data: a.dataJson || {} }))
-      : [];
-
-    if (cfg.fnConfig) {
-      fnState.masterActive = cfg.fnConfig.masterActive !== false;
-      fnState.config = { ...fnState.config, ...(cfg.fnConfig.config || {}), token: '' };
-    }
-    fnState.rules = Array.isArray(d.Fonnte_Rules)
-      ? d.Fonnte_Rules.map(r => ({ ...r, days: Array.isArray(r.daysJson) ? r.daysJson : [1, 2, 3, 4, 5] }))
-      : [];
-    fnState.kontak = Array.isArray(d.Fonnte_Kontak) ? d.Fonnte_Kontak : [];
-    fnState.logs = Array.isArray(d.Fonnte_Logs) ? d.Fonnte_Logs : [];
-
-    if (cfg.companySettings) {
-      const s = cfg.companySettings;
-      if (document.getElementById('admSetNama') && s.nama) document.getElementById('admSetNama').value = s.nama;
-      if (document.getElementById('admSetWa') && s.wa) document.getElementById('admSetWa').value = s.wa;
-      if (document.getElementById('admSetEmail') && s.email) document.getElementById('admSetEmail').value = s.email;
-    }
-
-    _ccHydrated = true;
-    document.getElementById('ccCloudActions')?.classList.remove('hidden');
-    ccSetCloudBadge(`Live • ${(_ccUser?.nama || 'Tim').split(' ')[0]}`, 'bg-emerald-500');
-    ccRenderAllModules();
   }
 
   window.ccLogout = async () => {
