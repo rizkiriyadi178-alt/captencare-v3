@@ -13206,6 +13206,31 @@ function jsonOut(obj) {
       }
     }
   }
+  window.ccHandleLogin = async function (e) {
+    e.preventDefault();
+    const email = (document.getElementById('ccLoginEmail')?.value || '').trim();
+    const password = document.getElementById('ccLoginPass')?.value || '';
+    const errBox = document.getElementById('ccLoginErr');
+    const btn = document.getElementById('ccLoginBtn');
+    if (errBox) { errBox.classList.add('hidden'); errBox.textContent = ''; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+    try {
+      const out = await ccApi('login', { email, password });
+      const tok = out.sessionToken || out.token || (out.result && (out.result.sessionToken || out.result.token)) || '';
+      if (!tok) throw new Error('Token sesi tidak diterima dari server.');
+      sessionStorage.setItem(CC_TOKEN_KEY, tok);
+      document.getElementById('ccLoginGate')?.classList.add('hidden');
+      await ccHydrate();
+      if (typeof showToast === 'function') showToast('Berhasil login!');
+    } catch (err) {
+      if (errBox) {
+        errBox.textContent = err.message || 'Email atau password salah.';
+        errBox.classList.remove('hidden');
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Masuk ke Sistem'; }
+    }
+  };
 
   window.ccLogout = async () => {
     try { await ccApi('logout'); } catch (_) {}
@@ -13583,136 +13608,6 @@ function jsonOut(obj) {
 })();
 </script>
 <!-- ==================== END CLOUD BRIDGE ==================== -->
-  <script>
-(() => {
-  const SESSION_KEY = 'cc_session_token_v1';
-  let lastSnap = {};
-  let readyToSync = false;
-  let syncTimer = null;
-
-  function collectTabs() {
-    const tabs = {};
-    if (typeof state !== 'undefined' && state) {
-      if (Array.isArray(state.perawat)) tabs.Perawat = state.perawat;
-      if (Array.isArray(state.pasienKp)) tabs.Pasien_Keperawatan = state.pasienKp;
-      if (Array.isArray(state.penugasan)) tabs.Penugasan = state.penugasan;
-      if (Array.isArray(state.permintaan)) tabs.Permintaan = state.permintaan;
-      if (Array.isArray(state.laporan)) tabs.Laporan = state.laporan;
-      if (Array.isArray(state.kasbon)) tabs.Kasbon = state.kasbon;
-      if (Array.isArray(state.seragam)) tabs.Seragam = state.seragam;
-      if (Array.isArray(state.gaji)) tabs.Gaji = state.gaji;
-      if (state.absensiData && typeof state.absensiData === 'object') {
-        tabs.Absensi = Object.entries(state.absensiData).map(([key, status]) => {
-          const i = String(key).indexOf('_');
-          return { key, perawatId: i > 0 ? key.slice(0, i) : '', tanggal: i > 0 ? key.slice(i + 1) : '', status };
-        });
-      }
-    }
-    if (typeof hvState !== 'undefined' && hvState) {
-      if (Array.isArray(hvState.pasien)) tabs.HV_Pasien = hvState.pasien;
-      if (Array.isArray(hvState.jadwal)) tabs.HV_Jadwal = hvState.jadwal;
-      if (Array.isArray(hvState.jadwalSelesai)) tabs.HV_Jadwal_Selesai = hvState.jadwalSelesai;
-      if (Array.isArray(hvState.asesmen)) tabs.HV_Asesmen = hvState.asesmen;
-      if (Array.isArray(hvState.invoice)) tabs.HV_Invoice = hvState.invoice.map(x => ({ ...x, itemsJson: x.items || [] }));
-    }
-    if (typeof pcState !== 'undefined' && pcState && Array.isArray(pcState.transaksi)) {
-      tabs.PC_Transaksi = pcState.transaksi;
-    }
-    if (typeof keuSalesList !== 'undefined' && Array.isArray(keuSalesList)) {
-      tabs.Keu_Sales = keuSalesList.map(x => ({ ...x, itemsJson: x.items || [] }));
-    }
-    if (typeof keuPerpanjangList !== 'undefined' && Array.isArray(keuPerpanjangList)) {
-      tabs.Keu_Perpanjang = keuPerpanjangList;
-    }
-    if (typeof keuJurnalList !== 'undefined' && Array.isArray(keuJurnalList)) {
-      tabs.Keu_Jurnal = keuJurnalList;
-    }
-    if (typeof csTickets !== 'undefined' && Array.isArray(csTickets)) {
-      tabs.CS_Tickets = csTickets;
-    }
-    if (typeof dokState !== 'undefined' && dokState && Array.isArray(dokState.arsip)) {
-      tabs.Dokumen_Arsip = dokState.arsip.map(x => ({ ...x, dataJson: x.data || {} }));
-    }
-    return tabs;
-  }
-
-  function takeBaseline() {
-    const tabs = collectTabs();
-    lastSnap = {};
-    Object.keys(tabs).forEach(k => {
-      lastSnap[k] = JSON.stringify(tabs[k]);
-    });
-  }
-
-  async function pushChanges() {
-    const rawSession = sessionStorage.getItem(SESSION_KEY);
-    if (!rawSession || !readyToSync) return;
-
-    let token = rawSession;
-    try {
-      const parsed = JSON.parse(rawSession);
-      if (parsed && typeof parsed === 'object') {
-        token = parsed.token || parsed.sessionToken || rawSession;
-      }
-    } catch (_) {}
-
-    const current = collectTabs();
-    const changed = {};
-    Object.keys(current).forEach(k => {
-      const str = JSON.stringify(current[k]);
-      if (lastSnap[k] !== str) {
-        changed[k] = current[k];
-      }
-    });
-
-    const changedKeys = Object.keys(changed);
-    if (!changedKeys.length) return;
-
-    changedKeys.forEach(k => { lastSnap[k] = JSON.stringify(changed[k]); });
-
-    try {
-      const res = await fetch('/api/gas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'syncTabs',
-          token: token,
-          sessionToken: token,
-          tabs: changed,
-          config: {},
-          payload: { tabs: changed, config: {} }
-        })
-      });
-      const json = await res.json();
-      if (!json.ok) throw new Error(json.error || 'Sync ditolak server');
-      if (typeof showToast === 'function') {
-        showToast('Tersimpan ke Sheets: ' + changedKeys.join(', '));
-      }
-    } catch (err) {
-      console.error('Auto-Sync Error:', err);
-      if (typeof showToast === 'function') {
-        showToast('Gagal simpan ke Sheets: ' + err.message);
-      }
-    }
-  }
-
-  // Ambil snapshot awal setelah data dari Sheets selesai dimuat (tunggu 3.5 detik)
-  window.addEventListener('load', () => {
-    setTimeout(() => {
-      takeBaseline();
-      readyToSync = true;
-    }, 3500);
-  });
-
-  // Setiap ada klik tombol atau submit form, cek perubahan 500ms kemudian
-  ['click', 'submit', 'change'].forEach(evt => {
-    document.addEventListener(evt, () => {
-      if (!readyToSync) return;
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(pushChanges, 500);
-    }, true);
-  });
-})();
-</script>
+  
 </body>
 </html>
