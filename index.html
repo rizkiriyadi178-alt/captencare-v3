@@ -13625,8 +13625,16 @@ function jsonOut(obj) {
   }
 
   async function pushChanges() {
-    const token = sessionStorage.getItem(SESSION_KEY);
-    if (!token || !readyToSync) return;
+    const rawSession = sessionStorage.getItem(SESSION_KEY);
+    if (!rawSession || !readyToSync) return;
+
+    let token = rawSession;
+    try {
+      const parsed = JSON.parse(rawSession);
+      if (parsed && typeof parsed === 'object') {
+        token = parsed.token || parsed.sessionToken || rawSession;
+      }
+    } catch (_) {}
 
     const current = collectTabs();
     const changed = {};
@@ -13640,7 +13648,6 @@ function jsonOut(obj) {
     const changedKeys = Object.keys(changed);
     if (!changedKeys.length) return;
 
-    // Update baseline dulu biar tidak kirim dobel
     changedKeys.forEach(k => { lastSnap[k] = JSON.stringify(changed[k]); });
 
     try {
@@ -13650,8 +13657,10 @@ function jsonOut(obj) {
         body: JSON.stringify({
           action: 'syncTabs',
           token: token,
+          sessionToken: token,
           tabs: changed,
-          config: {}
+          config: {},
+          payload: { tabs: changed, config: {} }
         })
       });
       const json = await res.json();
