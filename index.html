@@ -2538,9 +2538,14 @@
               </div>
 
               <div class="glass-card rounded-3xl overflow-hidden">
-                <div class="p-5 border-b border-slate-100">
-                  <h3 class="text-sm sm:text-base font-extrabold text-[#0B2545]">Riwayat Pengajuan Gaji</h3>
-                  <p class="text-[11px] text-slate-500">Klik badge status (<b>Menunggu → Disetujui → Dibayar</b>) atau klik <b>Edit</b> untuk mengoreksi nominal &amp; rincian secara manual. Saat menjadi <b>Dibayar</b>, kasbon Diterima milik perawat otomatis lunas &amp; hilang dari Riwayat Kasbon.</p>
+                <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+                  <div class="max-w-2xl">
+                    <h3 class="text-sm sm:text-base font-extrabold text-[#0B2545]">Riwayat Pengajuan Gaji</h3>
+                    <p class="text-[11px] text-slate-500">Klik badge status (<b>Menunggu → Disetujui → Dibayar</b>) atau klik <b>Edit</b> untuk mengoreksi nominal &amp; rincian secara manual. Saat menjadi <b>Dibayar</b>, kasbon Diterima milik perawat otomatis lunas &amp; hilang dari Riwayat Kasbon.</p>
+                  </div>
+                  <button type="button" onclick="bukaModalWaSemuaRiwayatGaji()" class="shrink-0 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-[11px] font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+                    <i data-lucide="message-circle" class="w-4 h-4"></i> Kirim Semua Riwayat via WA
+                  </button>
                 </div>
                 <div class="overflow-x-auto">
                   <table class="w-full text-xs text-left min-w-[820px]">
@@ -7842,6 +7847,26 @@
       const bonusLine = g.totalBonus > 0 ? `\n• Tambahan / Bonus: +${formatRp(g.totalBonus)}` : '';
       const rekAn = g.atasNama && g.atasNama !== g.nama ? ` (a/n ${g.atasNama})` : '';
       bukaModalWa('Kirim Pengingat Gaji via WA', g.nama, g.hp, `Halo Keuangan CAPTEN CARE,\nPengajuan gaji atas nama *${g.nama}* (${g.layanan}):\n• Hadir/Libur: ${g.hadir}H / ${g.libur}L\n• Gaji Pokok: ${formatRp(g.pokok)}${bonusLine}\n• Total Potongan: ${formatRp(totPot)}\n• *Total Bersih: ${formatRp(g.bersih)}*\n• Rekening: ${g.bank} - ${g.rek}${rekAn}\n• Status: ${g.status}${g.catatan ? `\n• Catatan: ${g.catatan}` : ''}`);
+    }
+    function bukaModalWaSemuaRiwayatGaji() {
+      if (!state.gaji.length) {
+        return showToast('Belum ada data di Riwayat Pengajuan Gaji.');
+      }
+      let grandTotal = 0;
+      const rows = state.gaji.map((g, i) => {
+        const bersih = Number(g.bersih) || 0;
+        grandTotal += bersih;
+        const totPot = (g.potLibur || 0) + (g.potKasbon || 0) + (g.potSeragam || 0) + (g.potAlpha || 0) + (g.totalPotLain || 0);
+        const rekAn = g.atasNama && g.atasNama !== g.nama ? ` (a/n ${g.atasNama})` : '';
+        return `${i + 1}. *${g.nama}* (${g.layanan} • ${g.bulan || '-'})\n` +
+               `   Hadir/Libur: ${g.hadir}H / ${g.libur}L | Pokok: ${formatRp(g.pokok)} | Pot: ${formatRp(totPot)}\n` +
+               `   *Bersih: ${formatRp(bersih)}* | Status: *${g.status}*\n` +
+               `   Rek: ${g.bank} - ${g.rek}${rekAn}` +
+               (g.catatan ? `\n   Catatan: ${g.catatan}` : '');
+      }).join('\n\n');
+
+      const pesan = `Halo Bagian Keuangan CAPTEN CARE 👋\nBerikut rekap *Semua Riwayat Pengajuan Gaji* (${state.gaji.length} pengajuan):\n\n${rows}\n\n*Total Keseluruhan: ${formatRp(grandTotal)}*\n\nMohon dicek & diproses ya. Terima kasih 🙏`;
+      bukaModalWa('Kirim Semua Riwayat Pengajuan Gaji', `${state.gaji.length} pengajuan • Total ${formatRp(grandTotal)}`, '081211003848', pesan);
     }
 
     function bukaModalWaSemuaGajian() {
