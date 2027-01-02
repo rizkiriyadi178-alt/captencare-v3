@@ -6276,6 +6276,7 @@
               if (val === 'H') totH++;
               if (val === 'L') totL++;
             }
+            const isEnd = endingSet.has(iso);
             cells += `<td class="p-0.5 text-center ${isEnd ? 'border-r-2 border-dashed border-rose-400' : ''}">
               <button type="button" onclick="siklusAbsensi(${p.id}, ${b.year}, ${b.month}, ${d})" class="w-6 h-6 rounded-md text-[10px] transition cursor-pointer ${STATUS_STYLE[val]}">${val || '·'}</button>
             </td>`;
