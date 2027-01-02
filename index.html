@@ -13208,7 +13208,7 @@ function jsonOut(obj) {
       renderAdminAll();
       renderCsAll();
       renderDokumenAll();
-      bukaModulUtama('dashboard');
+      bukaModulUtama(localStorage.getItem('cc_last_modul') || 'dashboard');
       initFonnteScheduler();
       initHvSignaturePads();
       window.addEventListener('resize', resizeAllHvSignaturePads);
@@ -13219,6 +13219,11 @@ function jsonOut(obj) {
   </script>
   <!-- === TAMPILAN LOGIN RESPONSIVE (DESKTOP & MOBILE) CAPTEN CARE === -->
 <div id="ccLoginGate" class="fixed inset-0 z-[9999] bg-white overflow-y-auto flex flex-col min-h-[100dvh]">
+  <script>
+    if (localStorage.getItem('cc_session_token_v1')) {
+      document.getElementById('ccLoginGate')?.classList.add('hidden');
+    }
+  </script>
   <!-- Banner Atas: lebih ringkas di HP, lebar di Desktop -->
   <div class="relative w-full h-40 sm:h-56 md:h-64 shrink-0 overflow-hidden bg-gradient-to-br from-[#0B3B66] via-[#1B6CA8] to-[#60CCF2]">
     <!-- Ganti src dengan nama file banner kamu (misal: banner-login.jpg) -->
