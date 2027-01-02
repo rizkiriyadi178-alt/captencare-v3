@@ -5750,7 +5750,11 @@
     function hitungRekapAbsensi(pid, year, month) {
       const dim = daysInMonth(year, month);
       const out = { H: 0, I: 0, S: 0, L: 0, A: 0 };
+      const aktifTgs = state.penugasan.find(t => String(t.perawatId) === String(pid));
+      if (!aktifTgs) return out;
       for (let d = 1; d <= dim; d++) {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (aktifTgs.mulai && iso < aktifTgs.mulai) continue;
         const v = state.absensiData[getAbsKey(pid, year, month, d)];
         if (v && out[v] !== undefined) out[v]++;
       }
@@ -6259,6 +6263,7 @@
       tbody.innerHTML = list.map(p => {
         const ket = state.absensiKeterangan[p.id] || {};
         const klienDisp = ket.klien || p.klien || '-';
+        const aktifTgs = state.penugasan.find(t => String(t.perawatId) === String(p.id));
         let totH = 0, totL = 0;
         let cells = '';
         visibleMonths.forEach(b => {
@@ -6266,10 +6271,11 @@
           for (let d = 1; d <= dim; d++) {
             const key = getAbsKey(p.id, b.year, b.month, d);
             const val = state.absensiData[key] || '';
-            if (val === 'H') totH++;
-            if (val === 'L') totL++;
             const iso = `${b.year}-${String(b.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-            const isEnd = endingSet.has(iso);
+            if (aktifTgs && (!aktifTgs.mulai || iso >= aktifTgs.mulai)) {
+              if (val === 'H') totH++;
+              if (val === 'L') totL++;
+            }
             cells += `<td class="p-0.5 text-center ${isEnd ? 'border-r-2 border-dashed border-rose-400' : ''}">
               <button type="button" onclick="siklusAbsensi(${p.id}, ${b.year}, ${b.month}, ${d})" class="w-6 h-6 rounded-md text-[10px] transition cursor-pointer ${STATUS_STYLE[val]}">${val || '·'}</button>
             </td>`;
