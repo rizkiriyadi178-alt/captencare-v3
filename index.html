@@ -5653,6 +5653,7 @@
     }
 
     function bukaModulUtama(modul) {
+      localStorage.setItem('cc_last_modul', mod); // sesuaikan 'mod' dengan nama parameter fungsimu
       currentModulAktif = modul;
       const map = {
         dashboard: ['modulDashboard', 'navDashboard', 'Dashboard'],
@@ -5693,6 +5694,7 @@
     }
 
     function bukaHalaman(page) {
+      localStorage.setItem('cc_last_sub', JSON.stringify({ fn: 'bukaHalaman', page }));
       const map = {
         beranda: 'pageBeranda',
         absensi: 'pageAbsensi',
@@ -5717,6 +5719,7 @@
     }
 
     function bukaHvPage(page) {
+      localStorage.setItem('cc_last_sub', JSON.stringify({ fn: 'bukaHvPage', page }));
       const map = {
         beranda: 'hvPageBeranda',
         jadwal: 'hvPageJadwal',
@@ -5739,6 +5742,7 @@
     }
 
     function bukaPcPage(page) {
+      localStorage.setItem('cc_last_sub', JSON.stringify({ fn: 'bukaPcPage', page }));
       const map = { beranda: 'pcPageBeranda', riwayat: 'pcPageRiwayat', laporan: 'pcPageLaporan' };
       Object.values(map).forEach(id => document.getElementById(id)?.classList.add('hidden'));
       document.getElementById(map[page] || 'pcPageBeranda')?.classList.remove('hidden');
@@ -5748,6 +5752,7 @@
     }
 
     function bukaKeuPage(page) {
+      localStorage.setItem('cc_last_sub', JSON.stringify({ fn: 'bukaKeuPage', page }));
       const map = {
         beranda: 'keuPageBeranda',
         pasien: 'keuPagePasien',
@@ -13292,7 +13297,7 @@ function jsonOut(obj) {
   let _ccPendingConfirm = null;
 
   function ccHasSession() {
-    return CC_IS_HTTP && !!sessionStorage.getItem(CC_TOKEN_KEY);
+    return CC_IS_HTTP && !!LZ4ezwuSpTeD9pQKcUaPpHYUhy53QerXiD;
   }
 
   function ccSetCloudBadge(text, cls) {
@@ -13396,7 +13401,7 @@ function jsonOut(obj) {
   }
 
   async function ccApi(action, payload = {}) {
-    const sessionToken = sessionStorage.getItem(CC_TOKEN_KEY) || '';
+    const sessionToken = LZ4ezwuSpTeD9pQKcUaPpHYUhy53QerXiD || '';
     const res = await fetch('/api/gas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -13404,7 +13409,7 @@ function jsonOut(obj) {
     });
     const json = await res.json();
     if (!json.ok && json.code === 'AUTH_REQUIRED') {
-      sessionStorage.removeItem(CC_TOKEN_KEY);
+      localStorage.removeItem(CC_TOKEN_KEY);
       _ccHydrated = false;
       document.getElementById('ccLoginGate')?.classList.remove('hidden');
       ccSetCloudBadge('Sesi Berakhir', 'bg-rose-500');
@@ -13784,7 +13789,7 @@ function jsonOut(obj) {
       const out = await ccApi('login', { email, password });
       const tok = out.sessionToken || out.token || (out.result && (out.result.sessionToken || out.result.token)) || '';
       if (!tok) throw new Error('Token sesi tidak diterima dari server.');
-      sessionStorage.setItem(CC_TOKEN_KEY, tok);
+      localStorage.setItem(CC_TOKEN_KEY, tok);
       document.getElementById('ccLoginGate')?.classList.add('hidden');
       await ccHydrate();
       if (typeof showToast === 'function') showToast('Berhasil login!');
@@ -13800,7 +13805,7 @@ function jsonOut(obj) {
 
   window.ccLogout = async () => {
     try { await ccApi('logout'); } catch (_) {}
-    sessionStorage.removeItem(CC_TOKEN_KEY);
+    localStorage.removeItem(CC_TOKEN_KEY);
     _ccHydrated = false;
     document.getElementById('ccCloudActions')?.classList.add('hidden');
     document.getElementById('ccLoginGate')?.classList.remove('hidden');
@@ -14285,7 +14290,7 @@ function jsonOut(obj) {
         ccSetCloudBadge('Mode Offline / Preview', 'bg-amber-400');
         return;
       }
-      if (sessionStorage.getItem(CC_TOKEN_KEY)) {
+      if (LZ4ezwuSpTeD9pQKcUaPpHYUhy53QerXiD) {
         ccHydrate().catch(() => {
           document.getElementById('ccLoginGate')?.classList.remove('hidden');
         });
@@ -14295,6 +14300,36 @@ function jsonOut(obj) {
     }, 50);
   });
   })();
+  // Cek token otomatis saat halaman di-refresh
+    window.addEventListener('DOMContentLoaded', async () => {
+      const savedToken = localStorage.getItem(CC_TOKEN_KEY);
+      if (savedToken) {
+        document.getElementById('ccLoginGate')?.classList.add('hidden');
+        if (typeof ccHydrate === 'function') await ccHydrate();
+      }
+    });
+  // Pulihkan login & halaman terakhir saat refresh
+    window.addEventListener('DOMContentLoaded', async () => {
+      const savedToken = localStorage.getItem(CC_TOKEN_KEY);
+      if (savedToken) {
+        document.getElementById('ccLoginGate')?.classList.add('hidden');
+        if (typeof ccHydrate === 'function') await ccHydrate();
+      }
+
+      // Buka lagi modul utama terakhir
+      const lastModul = localStorage.getItem('cc_last_modul');
+      if (lastModul && typeof bukaModul === 'function') {
+        bukaModul(lastModul);
+      }
+
+      // Buka lagi sub-halaman terakhir
+      try {
+        const lastSub = JSON.parse(localStorage.getItem('cc_last_sub') || 'null');
+        if (lastSub && typeof window[lastSub.fn] === 'function') {
+          window[lastSub.fn](lastSub.page);
+        }
+      } catch (_) {}
+    });
 </script>
 <!-- ==================== END CLOUD BRIDGE ==================== -->
   
