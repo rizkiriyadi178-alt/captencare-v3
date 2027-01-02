@@ -5748,15 +5748,19 @@
     }
 
     function hitungRekapAbsensi(pid, year, month) {
-      const dim = daysInMonth(year, month);
       const out = { H: 0, I: 0, S: 0, L: 0, A: 0 };
       const aktifTgs = state.penugasan.find(t => String(t.perawatId) === String(pid));
-      if (!aktifTgs) return out;
-      for (let d = 1; d <= dim; d++) {
-        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        if (aktifTgs.mulai && iso < aktifTgs.mulai) continue;
-        const v = state.absensiData[getAbsKey(pid, year, month, d)];
+      if (!aktifTgs || !aktifTgs.mulai) return out;
+
+      const dCur = new Date(aktifTgs.mulai + 'T00:00:00');
+      const endIso = aktifTgs.akhir || TODAY_ISO;
+      const dEnd = new Date(endIso + 'T00:00:00');
+
+      while (dCur <= dEnd) {
+        const key = getAbsKey(pid, dCur.getFullYear(), dCur.getMonth(), dCur.getDate());
+        const v = state.absensiData[key];
         if (v && out[v] !== undefined) out[v]++;
+        dCur.setDate(dCur.getDate() + 1);
       }
       return out;
     }
