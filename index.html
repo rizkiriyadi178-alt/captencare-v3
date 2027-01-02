@@ -5935,11 +5935,14 @@
       const mergedPotKasbon = ov.potKasbon ?? base.potKasbon;
       const mergedPotSeragam = ov.potSeragam ?? base.potSeragam;
       const mergedPotAlpha = ov.potAlpha ?? 0;
+      const aktifTgsGaji = state.penugasan.find(t => String(t.perawatId) === String(p.id));
+      const namaPjKeluarga = (aktifTgsGaji && aktifTgsGaji.klien) || (state.absensiKeterangan[p.id] && state.absensiKeterangan[p.id].klien) || p.klien || '-';
 
       return {
         ...base,
         ...ov,
         perawatId: p.id,
+        klien: namaPjKeluarga,
         nama: p.nama,
         bonusItems,
         potonganItems,
@@ -7763,6 +7766,7 @@
                 ${draftBadge}
               </div>
               <div class="text-[10px] font-semibold text-slate-500">${escapeHtml(r.bank)} • ${escapeHtml(r.rek)}${r.atasNama && r.atasNama !== p.nama ? ` (a/n ${escapeHtml(r.atasNama)})` : ''}</div>
+              <div class="text-[10px] font-semibold text-[#00B4F0]">PJ/Keluarga: ${escapeHtml(r.klien || '-')}</div>
               ${r.catatan ? `<div class="text-[10px] font-semibold text-amber-700 mt-0.5 italic">Catatan: ${escapeHtml(r.catatan)}</div>` : ''}
             </td>
             <td class="px-3 py-3">
@@ -7826,6 +7830,7 @@
                 <td class="px-3 py-3 text-right font-extrabold text-emerald-700">${formatRp(g.bersih)}</td>
                 <td class="px-3 py-3 text-center">
                   <button type="button" onclick="siklusStatusGaji(${g.id})" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold cursor-pointer ${stCls}">${escapeHtml(g.status)}</button>
+                  <div class="text-[10px] font-semibold text-[#00B4F0]">PJ/Keluarga: ${escapeHtml(g.klien || '-')}</div>
                 </td>
                 <td class="px-5 py-3 text-right whitespace-nowrap space-x-1">
                   <button type="button" onclick="bukaModalEditRiwayatGaji(${g.id})" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0B2545] text-[10px] font-bold cursor-pointer">Edit</button>
@@ -7865,6 +7870,7 @@
       if (!p) return;
       const r = hitungBarisGajiPerawat(p, state.bulanGajiAktif);
       state.gaji.unshift({
+        klien: r.klien || '-',
         id: Date.now(),
         perawatId: p.id,
         nama: r.nama,
@@ -8078,8 +8084,16 @@
       const totPot = (g.potLibur || 0) + (g.potKasbon || 0) + (g.potSeragam || 0) + (g.potAlpha || 0) + (g.totalPotLain || 0);
       const bonusLine = g.totalBonus > 0 ? `\n• Tambahan / Bonus: +${formatRp(g.totalBonus)}` : '';
       const rekAn = g.atasNama && g.atasNama !== g.nama ? ` (a/n ${g.atasNama})` : '';
-      bukaModalWa('Kirim Pengingat Gaji via WA', g.nama, g.hp, `Halo Keuangan CAPTEN CARE,\nPengajuan gaji atas nama *${g.nama}* (${g.layanan}):\n• Hadir/Libur: ${g.hadir}H / ${g.libur}L\n• Gaji Pokok: ${formatRp(g.pokok)}${bonusLine}\n• Total Potongan: ${formatRp(totPot)}\n• *Total Bersih: ${formatRp(g.bersih)}*\n• Rekening: ${g.bank} - ${g.rek}${rekAn}\n• Status: ${g.status}${g.catatan ? `\n• Catatan: ${g.catatan}` : ''}`);
+      bukaModalWa('Kirim Pengingat Gaji via WA', g.nama, g.hp, `Halo Keuangan CAPTEN CARE,\nPengajuan gaji atas nama *${g.nama}* (${g.layanan}):\n• PJ/Keluarga: *${getNamaPjGaji(g)}*\n• Hadir/Libur: ${g.hadir}H / ${g.libur}L\n• Gaji Pokok: ${formatRp(g.pokok)}${bonusLine}\n• Total Potongan: ${formatRp(totPot)}\n• *Total Bersih: ${formatRp(g.bersih)}*\n• Rekening: ${g.bank} - ${g.rek}${rekAn}\n• Status: ${g.status}${g.catatan ? `\n• Catatan: ${g.catatan}` : ''}`);
     }
+    function getNamaPjGaji(g) {
+      if (g.klien && g.klien !== '-') return g.klien;
+      const tgs = state.penugasan.find(t => String(t.perawatId) === String(g.perawatId));
+      if (tgs && tgs.klien) return tgs.klien;
+      const pr = state.perawat.find(p => String(p.id) === String(g.perawatId));
+      return (state.absensiKeterangan[g.perawatId] && state.absensiKeterangan[g.perawatId].klien) || (pr && pr.klien) || '-';
+    }
+
     function bukaModalWaSemuaRiwayatGaji() {
       if (!state.gaji.length) {
         return showToast('Belum ada data di Riwayat Pengajuan Gaji.');
@@ -8090,12 +8104,16 @@
         grandTotal += bersih;
         const totPot = (g.potLibur || 0) + (g.potKasbon || 0) + (g.potSeragam || 0) + (g.potAlpha || 0) + (g.totalPotLain || 0);
         const rekAn = g.atasNama && g.atasNama !== g.nama ? ` (a/n ${g.atasNama})` : '';
+        const pj = getNamaPjGaji(g);
         return `${i + 1}. *${g.nama}* (${g.layanan} • ${g.bulan || '-'})\n` +
+               `   PJ/Keluarga: *${pj}*\n` +
                `   Hadir/Libur: ${g.hadir}H / ${g.libur}L | Pokok: ${formatRp(g.pokok)} | Pot: ${formatRp(totPot)}\n` +
                `   *Bersih: ${formatRp(bersih)}* | Status: *${g.status}*\n` +
                `   Rek: ${g.bank} - ${g.rek}${rekAn}` +
                (g.catatan ? `\n   Catatan: ${g.catatan}` : '');
       }).join('\n\n');
+
+      
 
       const pesan = `Halo Bagian Keuangan CAPTEN CARE 👋\nBerikut rekap *Semua Riwayat Pengajuan Gaji* (${state.gaji.length} pengajuan):\n\n${rows}\n\n*Total Keseluruhan: ${formatRp(grandTotal)}*\n\nMohon dicek & diproses ya. Terima kasih 🙏`;
       bukaModalWa('Kirim Semua Riwayat Pengajuan Gaji', `${state.gaji.length} pengajuan • Total ${formatRp(grandTotal)}`, '081211003848', pesan);
