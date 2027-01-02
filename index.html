@@ -14334,7 +14334,7 @@ function jsonOut(obj) {
     document.getElementById('ccLoginGate')?.classList.add('hidden');
   }
 
-  // 1. Langsung buka halaman terakhir biar terasa instan
+  // Langsung buka halaman terakhir
   const lastModul = localStorage.getItem('cc_last_modul');
   if (lastModul && typeof bukaModulUtama === 'function') {
     bukaModulUtama(lastModul);
@@ -14346,11 +14346,6 @@ function jsonOut(obj) {
       window[lastSub.fn](lastSub.page);
     }
   } catch (_) {}
-
-  // 2. Tarik data cloud terbaru di latar belakang
-  if (savedToken && typeof window.ccManualRefresh === 'function') {
-    window.ccManualRefresh();
-  }
 });
 </script>
 <!-- ==================== END CLOUD BRIDGE ==================== -->
