@@ -6764,6 +6764,48 @@
       showToast(`Absensi manual ${pr.nama} (${formatTglIndo(mulai)} – ${formatTglIndo(sampai)}) tersimpan.`);
       renderSemuaKeperawatan();
     }
+    function perpanjangPenugasan(id) {
+      const t = state.penugasan.find(x => x.id === id);
+      if (!t) return;
+      const pr = state.perawat.find(x => String(x.id) === String(t.perawatId));
+      const inputHari = prompt(`Perpanjang layanan ${pr ? pr.nama : ''} di ${t.klien} berapa hari?`, String(t.lamaHari || 30));
+      if (inputHari === null) return;
+      const lamaBaru = Math.max(1, parseInt(inputHari, 10) || 30);
+
+      // Mulai baru = H+1 dari tanggal akhir periode sebelumnya
+      const dMulaiBaru = new Date((t.akhir || TODAY_ISO) + 'T00:00:00');
+      dMulaiBaru.setDate(dMulaiBaru.getDate() + 1);
+      const dAkhirBaru = new Date(dMulaiBaru);
+      dAkhirBaru.setDate(dMulaiBaru.getDate() + lamaBaru - 1);
+
+      const mulaiBaru = formatIsoDate(dMulaiBaru);
+      const akhirBaru = formatIsoDate(dAkhirBaru);
+
+      // Perbarui periode aktif agar rekap & gaji mulai menghitung ulang dari periode perpanjangan
+      t.mulai = mulaiBaru;
+      t.akhir = akhirBaru;
+      t.lamaHari = lamaBaru;
+
+      if (pr) {
+        pr.status = 'Layanan';
+        // Isi H otomatis jika tanggal mulai baru sudah masuk hari ini
+        if (mulaiBaru <= TODAY_ISO) {
+          const dAbs = new Date(mulaiBaru + 'T00:00:00');
+          const dLimit = new Date((akhirBaru < TODAY_ISO ? akhirBaru : TODAY_ISO) + 'T00:00:00');
+          while (dAbs <= dLimit) {
+            state.absensiData[getAbsKey(pr.id, dAbs.getFullYear(), dAbs.getMonth(), dAbs.getDate())] = 'H';
+            dAbs.setDate(dAbs.getDate() + 1);
+          }
+        }
+        state.absensiKeterangan[pr.id] = {
+          klien: t.klien,
+          note: `Perpanjangan: ${t.klien} (${formatTglIndo(mulaiBaru)} – ${formatTglIndo(akhirBaru)})`
+        };
+      }
+
+      showToast(`Periode ${pr ? pr.nama : ''} diperpanjang ${lamaBaru} hari (${formatTglIndo(mulaiBaru)} – ${formatTglIndo(akhirBaru)}).`);
+      renderSemuaKeperawatan();
+    }
 
     function simpanPenugasan(e) {
       e.preventDefault();
@@ -6868,7 +6910,10 @@
                   </div>
                   <div class="text-[11px] text-slate-600">Klien: <b>${escapeHtml(t.klien)}</b> • ${formatTglIndo(t.mulai)} s/d ${formatTglIndo(t.akhir)}</div>
                 </div>
+                <div class="flex items-center gap-1.5 self-start sm:self-auto shrink-0">
+                <button type="button" onclick="perpanjangPenugasan(${t.id})" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0B2545] text-[10px] font-bold cursor-pointer">Perpanjang</button>
                 <button type="button" onclick="hentikanPenugasan(${t.id})" class="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer">Hentikan</button>
+                </div>
               </div>`;
           }).join('')
         : '<div class="text-slate-400 italic py-4 text-center">Belum ada penugasan aktif.</div>';
@@ -13702,6 +13747,7 @@ function jsonOut(obj) {
     ['ubahStatusPerawat', ['Perawat'], []],
     ['simpanKpPasien', ['Pasien_Keperawatan'], []],
     ['simpanPenugasan', ['Penugasan', 'Perawat', 'Absensi'], ['absensiKeterangan']],
+    ['perpanjangPenugasan', ['Penugasan', 'Perawat', 'Absensi'], ['absensiKeterangan']],
     ['simpanAbsenManual', ['Absensi', 'Perawat'], ['absensiKeterangan']],
     ['hentikanPenugasan', ['Penugasan', 'Perawat'], []],
     ['lakukanRotasi', ['Rotasi', 'Absensi', 'Perawat'], ['absensiKeterangan']],
