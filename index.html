@@ -14307,12 +14307,26 @@ function jsonOut(obj) {
   })();
   // Cek token otomatis saat halaman di-refresh
     window.addEventListener('DOMContentLoaded', async () => {
-      const savedToken = localStorage.getItem(cc_session_token_v1);
-      if (savedToken) {
-        document.getElementById('ccLoginGate')?.classList.add('hidden');
-        if (typeof ccHydrate === 'function') await ccHydrate();
-      }
-    });
+  const savedToken = localStorage.getItem('cc_session_token_v1');
+  if (savedToken) {
+    document.getElementById('ccLoginGate')?.classList.add('hidden');
+    if (typeof window.ccManualRefresh === 'function') {
+      await window.ccManualRefresh();
+    }
+  }
+
+  const lastModul = localStorage.getItem('cc_last_modul');
+  if (lastModul && typeof bukaModulUtama === 'function') {
+    bukaModulUtama(lastModul);
+  }
+
+  try {
+    const lastSub = JSON.parse(localStorage.getItem('cc_last_sub') || 'null');
+    if (lastSub && typeof window[lastSub.fn] === 'function') {
+      window[lastSub.fn](lastSub.page);
+    }
+  } catch (_) {}
+});
   // Pulihkan login & halaman terakhir saat refresh
     window.addEventListener('DOMContentLoaded', async () => {
       const savedToken = localStorage.getItem('cc_session_token_v1');
