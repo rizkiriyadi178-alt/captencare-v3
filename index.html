@@ -7641,6 +7641,19 @@
         renderKeuanganAll();
       });
     }
+    function isPerawatGajianDiBulan(p, ym) {
+      // Tetap tampil jika sudah ada riwayat pengajuan atau edit manual di bulan ini
+      const adaRiwayat = state.gaji.some(g => String(g.perawatId) === String(p.id) && String(g.bulan) === String(ym));
+      if (adaRiwayat) return true;
+      const adaManual = !!(state.gajiManual && state.gajiManual[`${p.id}_${ym}`]);
+      if (adaManual) return true;
+
+      // Cek penugasan aktif: muncul hanya di bulan tanggal selesai (jatuh tempo gajian)
+      const aktifTgs = state.penugasan.find(t => String(t.perawatId) === String(p.id));
+      if (!aktifTgs) return false;
+      const tglAcuan = aktifTgs.akhir || aktifTgs.mulai || '';
+      return String(tglAcuan).slice(0, 7) === String(ym);
+    }
 
     function renderPenggajian() {
       const [yStr, mStr] = state.bulanGajiAktif.split('-');
@@ -7663,7 +7676,7 @@
       const firstDay = new Date(year, month, 1).getDay();
       const dim = daysInMonth(year, month);
       const byDay = {};
-      state.perawat.forEach(p => {
+      state.perawat.filter(p => isPerawatGajianDiBulan(p, state.bulanGajiAktif)).map(p => {
         const row = hitungBarisGajiPerawat(p, state.bulanGajiAktif);
         const d = Math.min(dim, row.tglGajian);
         byDay[d] = byDay[d] || [];
@@ -7688,7 +7701,7 @@
       const isPastMonth = (year < TODAY_YEAR) || (year === TODAY_YEAR && month < TODAY_MONTH);
       const isCurMonth = (year === TODAY_YEAR && month === TODAY_MONTH);
 
-      state.perawat.forEach(p => {
+      state.perawat.filter(p => isPerawatGajianDiBulan(p, state.bulanGajiAktif)).map(p => {
         const row = hitungBarisGajiPerawat(p, state.bulanGajiAktif);
         const sudah = state.gaji.some(g => String(g.perawatId) === String(p.id) && String(g.bulan) === String(state.bulanGajiAktif));
         if (sudah) return;
@@ -11651,7 +11664,7 @@ function kirimPengingatHarian() {
       if (blnBadge) blnBadge.textContent = `${MONTH_SHORT[month]} ${year}`;
 
       const terlewat = [], hariIni = [], besok = [], segera = [];
-      state.perawat.forEach(p => {
+      state.perawat.filter(p => isPerawatGajianDiBulan(p, state.bulanGajiAktif)).map(p => {
         const row = hitungBarisGajiPerawat(p, state.bulanGajiAktif);
         const sudah = state.gaji.some(g => String(g.perawatId) === String(p.id) && String(g.bulan) === String(state.bulanGajiAktif));
         if (sudah) return;
