@@ -4320,6 +4320,35 @@
       </form>
     </div>
   </div>
+  <!-- Modal Perpanjang Penugasan -->
+  <div id="modalPerpanjang" class="fixed inset-0 z-50 hidden bg-[#0B2545]/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-[#0B2545]">Perpanjang Penugasan</h3>
+          <p id="ppSubtitle" class="text-[11px] text-slate-500">Perpanjang durasi layanan perawat.</p>
+        </div>
+        <button type="button" onclick="tutupModal('modalPerpanjang')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="simpanPerpanjangPenugasan(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="ppId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold mb-1">Mulai Periode Baru</label>
+            <input type="date" id="ppMulai" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Durasi (Hari)</label>
+            <input type="number" id="ppHari" min="1" value="30" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-bold" />
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" onclick="tutupModal('modalPerpanjang')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2.5 rounded-xl transition cursor-pointer">Batal</button>
+          <button type="submit" class="flex-1 bg-[#0B2545] hover:bg-[#00B4F0] text-white font-extrabold py-2.5 rounded-xl transition cursor-pointer">Simpan Perpanjangan</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <!-- Modal Tambah Absen Manual (Tanpa Penugasan) -->
   <div id="modalAbsenManual" class="fixed inset-0 z-50 hidden bg-[#0B2545]/45 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
@@ -6768,27 +6797,36 @@
       const t = state.penugasan.find(x => x.id === id);
       if (!t) return;
       const pr = state.perawat.find(x => String(x.id) === String(t.perawatId));
-      const inputHari = prompt(`Perpanjang layanan ${pr ? pr.nama : ''} di ${t.klien} berapa hari?`, String(t.lamaHari || 30));
-      if (inputHari === null) return;
-      const lamaBaru = Math.max(1, parseInt(inputHari, 10) || 30);
-
-      // Mulai baru = H+1 dari tanggal akhir periode sebelumnya
       const dMulaiBaru = new Date((t.akhir || TODAY_ISO) + 'T00:00:00');
       dMulaiBaru.setDate(dMulaiBaru.getDate() + 1);
+
+      document.getElementById('ppId').value = id;
+      document.getElementById('ppSubtitle').textContent = `${pr ? pr.nama : 'Perawat'} • Klien: ${t.klien}`;
+      document.getElementById('ppMulai').value = formatIsoDate(dMulaiBaru);
+      document.getElementById('ppHari').value = t.lamaHari || 30;
+      bukaModal('modalPerpanjang');
+    }
+
+    function simpanPerpanjangPenugasan(e) {
+      e.preventDefault();
+      const id = parseInt(document.getElementById('ppId').value, 10);
+      const t = state.penugasan.find(x => x.id === id);
+      if (!t) return;
+      const pr = state.perawat.find(x => String(x.id) === String(t.perawatId));
+      const mulaiBaru = document.getElementById('ppMulai').value;
+      const lamaBaru = Math.max(1, parseInt(document.getElementById('ppHari').value, 10) || 30);
+
+      const dMulaiBaru = new Date(mulaiBaru + 'T00:00:00');
       const dAkhirBaru = new Date(dMulaiBaru);
       dAkhirBaru.setDate(dMulaiBaru.getDate() + lamaBaru - 1);
-
-      const mulaiBaru = formatIsoDate(dMulaiBaru);
       const akhirBaru = formatIsoDate(dAkhirBaru);
 
-      // Perbarui periode aktif agar rekap & gaji mulai menghitung ulang dari periode perpanjangan
       t.mulai = mulaiBaru;
       t.akhir = akhirBaru;
       t.lamaHari = lamaBaru;
 
       if (pr) {
         pr.status = 'Layanan';
-        // Isi H otomatis jika tanggal mulai baru sudah masuk hari ini
         if (mulaiBaru <= TODAY_ISO) {
           const dAbs = new Date(mulaiBaru + 'T00:00:00');
           const dLimit = new Date((akhirBaru < TODAY_ISO ? akhirBaru : TODAY_ISO) + 'T00:00:00');
@@ -6803,10 +6841,10 @@
         };
       }
 
+      tutupModal('modalPerpanjang');
       showToast(`Periode ${pr ? pr.nama : ''} diperpanjang ${lamaBaru} hari (${formatTglIndo(mulaiBaru)} – ${formatTglIndo(akhirBaru)}).`);
       renderSemuaKeperawatan();
     }
-
     function simpanPenugasan(e) {
       e.preventDefault();
       const pid = parseInt(document.getElementById('tgsPerawat').value, 10);
@@ -13747,7 +13785,7 @@ function jsonOut(obj) {
     ['ubahStatusPerawat', ['Perawat'], []],
     ['simpanKpPasien', ['Pasien_Keperawatan'], []],
     ['simpanPenugasan', ['Penugasan', 'Perawat', 'Absensi'], ['absensiKeterangan']],
-    ['perpanjangPenugasan', ['Penugasan', 'Perawat', 'Absensi'], ['absensiKeterangan']],
+    ['simpanPerpanjangPenugasan', ['Penugasan', 'Perawat', 'Absensi'], ['absensiKeterangan']],
     ['simpanAbsenManual', ['Absensi', 'Perawat'], ['absensiKeterangan']],
     ['hentikanPenugasan', ['Penugasan', 'Perawat'], []],
     ['lakukanRotasi', ['Rotasi', 'Absensi', 'Perawat'], ['absensiKeterangan']],
