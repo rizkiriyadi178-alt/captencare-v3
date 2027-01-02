@@ -13401,8 +13401,8 @@ function jsonOut(obj) {
   }
 
   async function ccApi(action, payload = {}) {
-    const sessionToken = LZ4ezwuSpTeD9pQKcUaPpHYUhy53QerXiD || '';
-    const res = await fetch('/api/gas', {
+  const sessionToken = localStorage.getItem(CC_TOKEN_KEY) || '';
+  const res = await fetch('/api/gas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, sessionToken, ...payload })
