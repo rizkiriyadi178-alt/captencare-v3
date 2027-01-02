@@ -7477,16 +7477,25 @@
       }
       document.getElementById('kalenderGajiGrid').innerHTML = calHtml;
 
-      const terlewat = [], hariIni = [], besok = [];
+      const terlewat = [], hariIni = [], besok = [], segera = [];
+      const isPastMonth = (year < TODAY_YEAR) || (year === TODAY_YEAR && month < TODAY_MONTH);
+      const isCurMonth = (year === TODAY_YEAR && month === TODAY_MONTH);
+
       state.perawat.forEach(p => {
         const row = hitungBarisGajiPerawat(p, state.bulanGajiAktif);
-        const sudah = state.gaji.some(g => g.perawatId === p.id && g.bulan === state.bulanGajiAktif);
+        const sudah = state.gaji.some(g => String(g.perawatId) === String(p.id) && String(g.bulan) === String(state.bulanGajiAktif));
         if (sudah) return;
-        const t = Math.min(dim, row.tglGajian);
-        if (t === TODAY_DAY) hariIni.push(row);
-        else if (t < TODAY_DAY) terlewat.push(row);
-        else if (t === TODAY_DAY + 1) besok.push(row);
+        const t = Math.min(dim, Math.max(1, parseInt(row.tglGajian, 10) || 1));
+        if (isPastMonth) {
+          terlewat.push(row);
+        } else if (isCurMonth) {
+          if (t === TODAY_DAY) hariIni.push(row);
+          else if (t < TODAY_DAY) terlewat.push(row);
+          else if (t === TODAY_DAY + 1) besok.push(row);
+          else if (t <= TODAY_DAY + 7) segera.push(row);
+        }
       });
+
       const renderRem = (items, label, cls) => items.map(r => `
         <div class="p-3 rounded-2xl border flex items-center justify-between gap-2 text-xs ${cls}">
           <div class="min-w-0">
@@ -7499,8 +7508,13 @@
           </div>
           <button type="button" onclick="ajukanGajiDariTabel(${r.perawatId})" class="px-3 py-1.5 rounded-xl bg-[#0B2545] hover:bg-[#00B4F0] text-white text-[10px] font-bold shrink-0 cursor-pointer">Ajukan</button>
         </div>`).join('');
-      const remHtml = renderRem(hariIni, 'HARI INI', 'bg-sky-50 border-sky-200') + renderRem(terlewat, 'TERLEWAT', 'bg-rose-50 border-rose-200') + renderRem(besok, 'BESOK', 'bg-amber-50 border-amber-200');
-      document.getElementById('listPengingatGaji').innerHTML = remHtml || '<div class="text-xs text-slate-400 italic py-6 text-center">Semua jadwal gajian periode ini sudah diajukan.</div>';
+
+      const remHtml =
+        renderRem(hariIni, 'HARI INI', 'bg-sky-50 border-sky-200') +
+        renderRem(terlewat, 'TERLEWAT', 'bg-rose-50 border-rose-200') +
+        renderRem(besok, 'BESOK', 'bg-amber-50 border-amber-200') +
+        renderRem(segera, 'SEGERA', 'bg-indigo-50/70 border-indigo-200');
+      document.getElementById('listPengingatGaji').innerHTML = remHtml || '<div class="text-xs text-slate-400 italic py-6 text-center">Semua jadwal gajian periode ini sudah diajukan atau belum jatuh tempo dalam 7 hari ke depan.</div>';
 
       let sumPokok = 0, sumBonus = 0, sumPotLibur = 0, sumKasbon = 0, sumSeragam = 0, sumPotExtra = 0, sumBersih = 0;
 
@@ -11423,22 +11437,29 @@ function kirimPengingatHarian() {
       const year = parseInt(yStr, 10);
       const month = parseInt(mStr, 10) - 1;
       const dim = daysInMonth(year, month);
+      const isPastMonth = (year < TODAY_YEAR) || (year === TODAY_YEAR && month < TODAY_MONTH);
+      const isCurMonth = (year === TODAY_YEAR && month === TODAY_MONTH);
 
       const blnBadge = document.getElementById('dashGajiBulanBadge');
       if (blnBadge) blnBadge.textContent = `${MONTH_SHORT[month]} ${year}`;
 
-      const terlewat = [], hariIni = [], besok = [];
+      const terlewat = [], hariIni = [], besok = [], segera = [];
       state.perawat.forEach(p => {
         const row = hitungBarisGajiPerawat(p, state.bulanGajiAktif);
-        const sudah = state.gaji.some(g => g.perawatId === p.id && g.bulan === state.bulanGajiAktif);
+        const sudah = state.gaji.some(g => String(g.perawatId) === String(p.id) && String(g.bulan) === String(state.bulanGajiAktif));
         if (sudah) return;
-        const t = Math.min(dim, row.tglGajian);
-        if (t === TODAY_DAY) hariIni.push(row);
-        else if (t < TODAY_DAY) terlewat.push(row);
-        else if (t === TODAY_DAY + 1) besok.push(row);
+        const t = Math.min(dim, Math.max(1, parseInt(row.tglGajian, 10) || 1));
+        if (isPastMonth) {
+          terlewat.push(row);
+        } else if (isCurMonth) {
+          if (t === TODAY_DAY) hariIni.push(row);
+          else if (t < TODAY_DAY) terlewat.push(row);
+          else if (t === TODAY_DAY + 1) besok.push(row);
+          else if (t <= TODAY_DAY + 7) segera.push(row);
+        }
       });
 
-      const totalCount = hariIni.length + terlewat.length + besok.length;
+      const totalCount = hariIni.length + terlewat.length + besok.length + segera.length;
       const countBadge = document.getElementById('dashGajiReminderCount');
       if (countBadge) countBadge.textContent = `${totalCount}`;
 
@@ -11455,10 +11476,12 @@ function kirimPengingatHarian() {
           <button type="button" onclick="ajukanGajiDariTabel(${r.perawatId})" class="px-3 py-1.5 rounded-xl bg-[#0B2545] hover:bg-[#00B4F0] text-white text-[10px] font-bold shrink-0 cursor-pointer">Ajukan</button>
         </div>`).join('');
 
-      const html = renderRem(hariIni, 'HARI INI', 'bg-sky-50 border-sky-200')
-        + renderRem(terlewat, 'TERLEWAT', 'bg-rose-50 border-rose-200')
-        + renderRem(besok, 'BESOK', 'bg-amber-50 border-amber-200');
-      document.getElementById('dashGajiReminderList').innerHTML = html || '<div class="text-xs text-slate-400 italic py-6 text-center">Semua jadwal gajian periode ini sudah diajukan.</div>';
+      const html =
+        renderRem(hariIni, 'HARI INI', 'bg-sky-50 border-sky-200') +
+        renderRem(terlewat, 'TERLEWAT', 'bg-rose-50 border-rose-200') +
+        renderRem(besok, 'BESOK', 'bg-amber-50 border-amber-200') +
+        renderRem(segera, 'SEGERA', 'bg-indigo-50/70 border-indigo-200');
+      document.getElementById('dashGajiReminderList').innerHTML = html || '<div class="text-xs text-slate-400 italic py-6 text-center">Semua jadwal gajian periode ini sudah diajukan atau belum jatuh tempo dalam 7 hari ke depan.</div>';
     }
 
     function renderDashboardAll() {
