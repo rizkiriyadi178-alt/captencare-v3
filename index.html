@@ -14307,13 +14307,13 @@ function jsonOut(obj) {
   })();
   
   // Pulihkan login & halaman terakhir saat refresh
-    window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', () => {
   const savedToken = localStorage.getItem('cc_session_token_v1');
   if (savedToken) {
     document.getElementById('ccLoginGate')?.classList.add('hidden');
   }
 
-  // Langsung buka halaman terakhir
+  // 1. Langsung buka halaman terakhir (instan)
   const lastModul = localStorage.getItem('cc_last_modul');
   if (lastModul && typeof bukaModulUtama === 'function') {
     bukaModulUtama(lastModul);
@@ -14325,6 +14325,11 @@ function jsonOut(obj) {
       window[lastSub.fn](lastSub.page);
     }
   } catch (_) {}
+
+  // 2. Sinkronisasi cloud 1x di latar belakang (tanpa await)
+  if (savedToken && typeof window.ccManualRefresh === 'function') {
+    window.ccManualRefresh();
+  }
 });
 </script>
 <!-- ==================== END CLOUD BRIDGE ==================== -->
