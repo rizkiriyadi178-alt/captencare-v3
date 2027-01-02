@@ -13212,56 +13212,57 @@ function jsonOut(obj) {
 
     window.addEventListener('DOMContentLoaded', initCaptenCareApp);
   </script>
-  <!-- === TAMPILAN LOGIN BARU CAPTEN CARE === -->
-<div id="ccLoginGate" class="fixed inset-0 z-[9999] bg-white overflow-y-auto flex flex-col">
-  <!-- Banner Atas dengan efek fade putih -->
-  <div class="relative w-full h-56 sm:h-64 shrink-0 overflow-hidden bg-gradient-to-br from-[#0B3B66] via-[#1B6CA8] to-[#60CCF2]">
-    <!-- Isi src dengan URL foto tim/banner Captencare jika ingin pakai foto -->
-    <img id="ccLoginBanner" src="" alt="" class="w-full h-full object-cover opacity-85 hidden" onload="this.classList.remove('hidden')" />
+  <!-- === TAMPILAN LOGIN RESPONSIVE (DESKTOP & MOBILE) CAPTEN CARE === -->
+<div id="ccLoginGate" class="fixed inset-0 z-[9999] bg-white overflow-y-auto flex flex-col min-h-[100dvh]">
+  <!-- Banner Atas: lebih ringkas di HP, lebar di Desktop -->
+  <div class="relative w-full h-40 sm:h-56 md:h-64 shrink-0 overflow-hidden bg-gradient-to-br from-[#0B3B66] via-[#1B6CA8] to-[#60CCF2]">
+    <!-- Ganti src dengan nama file banner kamu (misal: banner-login.jpg) -->
+    <img id="ccLoginBanner" src="banner-login.jpg" alt="Banner CAPTEN CARE"
+      class="w-full h-full object-cover object-top sm:object-center opacity-90" />
     <!-- Fade putih mulus ke bawah -->
-    <div class="absolute inset-0 bg-gradient-to-b from-white/10 via-white/35 to-white"></div>
+    <div class="absolute inset-0 bg-gradient-to-b from-white/5 via-white/30 to-white"></div>
 
-    <!-- Logo CAPTEN CARE di Kanan Atas -->
-    <div class="absolute top-5 right-6 flex items-center gap-2 bg-white/85 backdrop-blur-md px-3.5 py-2 rounded-2xl shadow-sm border border-white/60">
-      <span class="font-extrabold tracking-tight text-sm text-[#0B3B66]">CAPTEN <span class="text-[#00B4F0]">CARE</span></span>
+    <!-- Logo CAPTEN CARE di Kanan Atas (kompak di HP) -->
+    <div class="absolute top-3 right-3 sm:top-5 sm:right-6 flex items-center gap-1.5 sm:gap-2 bg-white/90 backdrop-blur-md px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl sm:rounded-2xl shadow-sm border border-white/60">
+      <span class="font-extrabold tracking-tight text-xs sm:text-sm text-[#0B3B66]">CAPTEN <span class="text-[#00B4F0]">CARE</span></span>
     </div>
   </div>
 
   <!-- Konten Tengah -->
-  <div class="flex-1 flex flex-col items-center px-4 -mt-12 relative z-10 pb-12">
-    <h1 class="text-3xl sm:text-4xl font-extrabold text-[#0B3B66] tracking-tight text-center">Welcome Back</h1>
-    <p class="text-sm text-slate-500 text-center mt-2 max-w-xs leading-relaxed">
+  <div class="flex-1 flex flex-col items-center justify-start sm:justify-center px-4 sm:px-6 -mt-8 sm:-mt-12 relative z-10 pb-8 sm:pb-12">
+    <h1 class="text-2xl sm:text-4xl font-extrabold text-[#0B3B66] tracking-tight text-center">Welcome Back</h1>
+    <p class="text-xs sm:text-sm text-slate-500 text-center mt-1.5 sm:mt-2 max-w-[260px] sm:max-w-xs leading-relaxed">
       Masuk untuk mengakses dashboard operasional CAPTEN CARE.
     </p>
 
     <!-- Kartu Login -->
-    <div class="w-full max-w-md mt-7 bg-[#F3F8FF] border border-[#DCEBFF] rounded-3xl p-6 sm:p-8 shadow-[0_20px_50px_rgba(11,59,102,0.08)]">
+    <div class="w-full max-w-md mt-5 sm:mt-7 bg-[#F3F8FF] border border-[#DCEBFF] rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-[0_16px_40px_rgba(11,59,102,0.08)]">
       <form onsubmit="ccHandleLogin(event)" class="space-y-4">
         <div>
           <label for="ccLoginEmail" class="block text-xs font-bold text-[#0B3B66] mb-1.5">Email Address</label>
           <div class="relative">
-            <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+            <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400 pointer-events-none">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
             </span>
-            <input type="text" id="ccLoginEmail" required autocomplete="username" placeholder="nama@captencare.com"
-              class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#60CCF2] focus:border-[#60CCF2]" />
+            <input type="text" id="ccLoginEmail" required autocomplete="username" inputmode="email" placeholder="nama@captencare.com"
+              class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 text-base sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#60CCF2] focus:border-[#60CCF2]" />
           </div>
         </div>
 
         <div>
-          <div class="flex items-center justify-between mb-1.5">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
             <label for="ccLoginPass" class="block text-xs font-bold text-[#0B3B66]">Password</label>
-            <span class="text-[11px] font-semibold text-[#0099D6]">Hubungi Admin jika lupa</span>
+            <span class="text-[11px] font-semibold text-[#0099D6] text-right">Lupa? Hubungi Admin</span>
           </div>
           <div class="relative">
-            <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+            <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400 pointer-events-none">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             </span>
             <input type="password" id="ccLoginPass" required autocomplete="current-password" placeholder="••••••••"
-              class="w-full pl-10 pr-11 py-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#60CCF2] focus:border-[#60CCF2]" />
+              class="w-full pl-10 pr-12 py-3 rounded-xl bg-white border border-slate-200 text-base sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#60CCF2] focus:border-[#60CCF2]" />
             <button type="button" onclick="const i=document.getElementById('ccLoginPass');i.type=i.type==='password'?'text':'password';"
-              class="absolute inset-y-0 right-3 flex items-center text-slate-400 hover:text-[#0B3B66]" title="Lihat/Sembunyikan Password">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              class="absolute inset-y-0 right-1 px-2.5 flex items-center text-slate-400 hover:text-[#0B3B66] active:scale-95" title="Lihat/Sembunyikan Password">
+              <svg class="w-5 h-5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
             </button>
           </div>
         </div>
@@ -13269,13 +13270,13 @@ function jsonOut(obj) {
         <div id="ccLoginErr" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
 
         <button id="ccLoginBtn" type="submit"
-          class="w-full py-3.5 rounded-full font-bold text-sm text-white bg-gradient-to-r from-[#0B3B66] via-[#0E5A8A] to-[#60CCF2] hover:opacity-95 active:scale-[0.99] transition shadow-md shadow-[#0B3B66]/20 mt-2">
+          class="w-full min-h-[48px] py-3.5 rounded-full font-bold text-sm text-white bg-gradient-to-r from-[#0B3B66] via-[#0E5A8A] to-[#60CCF2] hover:opacity-95 active:scale-[0.98] transition shadow-md shadow-[#0B3B66]/20 mt-2">
           Masuk ke Sistem →
         </button>
       </form>
     </div>
 
-    <p class="text-[11px] text-slate-400 mt-6">CAPTEN CARE • Caregiver • Home Care • Home Visit</p>
+    <p class="text-[11px] text-slate-400 text-center mt-5 sm:mt-6">CAPTEN CARE • Caregiver • Home Care • Home Visit</p>
   </div>
 </div>
 
