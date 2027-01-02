@@ -2185,6 +2185,9 @@
                   <button type="button" onclick="perpanjangBulan()" class="bg-[#0B2545] hover:bg-[#00B4F0] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
                     <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> + Perpanjang Bulan
                   </button>
+                  <button type="button" onclick="bukaModalAbsenManual()" class="bg-[#60CCF2] hover:bg-[#38BDF8] text-[#0B2545] text-xs font-extrabold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
+                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> + Absen Manual
+                  </button>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
                   <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">H : Hadir</span>
@@ -4314,6 +4317,50 @@
           <textarea id="prmCatatan" rows="2" placeholder="Contoh: Shift pagi, kebutuhan khusus pasien..." class="w-full px-3 py-2.5 rounded-xl border border-slate-200"></textarea>
         </div>
         <button type="submit" class="w-full bg-[#60CCF2] hover:bg-[#38BDF8] text-[#0B2545] font-extrabold py-2.5 rounded-xl transition cursor-pointer">Simpan Permintaan</button>
+      </form>
+    </div>
+  </div>
+  <!-- Modal Tambah Absen Manual (Tanpa Penugasan) -->
+  <div id="modalAbsenManual" class="fixed inset-0 z-50 hidden bg-[#0B2545]/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-[#0B2545]">Isi Absen Manual</h3>
+          <p class="text-[11px] text-slate-500">Catat absensi langsung tanpa harus membuat penugasan dulu.</p>
+        </div>
+        <button type="button" onclick="tutupModal('modalAbsenManual')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="simpanAbsenManual(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold mb-1">Pilih Perawat</label>
+          <select id="abmPerawat" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold"></select>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Nama Klien / Pasien (Opsional)</label>
+          <input type="text" id="abmKlien" list="kpKlienDatalist" placeholder="Kosongkan jika tidak ubah nama klien" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-semibold" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold mb-1">Dari Tanggal</label>
+            <input type="date" id="abmMulai" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Sampai Tanggal</label>
+            <input type="date" id="abmSampai" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-semibold" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Status Absensi</label>
+          <select id="abmStatus" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-bold">
+            <option value="H">H — Hadir</option>
+            <option value="I">I — Izin</option>
+            <option value="S">S — Sakit</option>
+            <option value="L">L — Libur</option>
+            <option value="A">A — Alpha</option>
+            <option value="">Kosongkan (Hapus Absen)</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full bg-[#0B2545] hover:bg-[#00B4F0] text-white font-extrabold py-2.5 rounded-xl transition cursor-pointer">Simpan ke Tabel Absensi</button>
       </form>
     </div>
   </div>
@@ -6658,6 +6705,55 @@
       else lama.value = 30;
     }
 
+    function bukaModalAbsenManual() {
+      const sel = document.getElementById('abmPerawat');
+      if (sel) {
+        sel.innerHTML = '<option value="">— Pilih Perawat —</option>' +
+          state.perawat.map(p => `<option value="${p.id}">${escapeHtml(p.nama)} (${escapeHtml(p.status)})</option>`).join('');
+      }
+      document.getElementById('abmKlien').value = '';
+      document.getElementById('abmMulai').value = TODAY_ISO;
+      document.getElementById('abmSampai').value = TODAY_ISO;
+      document.getElementById('abmStatus').value = 'H';
+      bukaModal('modalAbsenManual');
+    }
+
+    function simpanAbsenManual(e) {
+      e.preventDefault();
+      const pid = parseInt(document.getElementById('abmPerawat').value, 10);
+      const pr = state.perawat.find(x => x.id === pid);
+      if (!pr) return showToast('Pilih perawat terlebih dahulu.');
+      const mulai = document.getElementById('abmMulai').value;
+      const sampai = document.getElementById('abmSampai').value;
+      const status = document.getElementById('abmStatus').value;
+      const klien = (document.getElementById('abmKlien').value || '').trim();
+      if (!mulai || !sampai || mulai > sampai) {
+        return showToast('Tanggal mulai tidak boleh melebihi tanggal akhir.');
+      }
+
+      const dCur = new Date(mulai + 'T00:00:00');
+      const dEnd = new Date(sampai + 'T00:00:00');
+      while (dCur <= dEnd) {
+        const key = getAbsKey(pid, dCur.getFullYear(), dCur.getMonth(), dCur.getDate());
+        if (status) state.absensiData[key] = status;
+        else delete state.absensiData[key];
+        dCur.setDate(dCur.getDate() + 1);
+      }
+
+      if (klien) {
+        pr.klien = klien;
+        state.absensiKeterangan[pid] = {
+          ...(state.absensiKeterangan[pid] || {}),
+          klien,
+          note: `Absen manual: ${klien} (${formatTglIndo(mulai)})`
+        };
+      }
+
+      tutupModal('modalAbsenManual');
+      showToast(`Absensi manual ${pr.nama} (${formatTglIndo(mulai)} – ${formatTglIndo(sampai)}) tersimpan.`);
+      renderSemuaKeperawatan();
+    }
+
     function simpanPenugasan(e) {
       e.preventDefault();
       const pid = parseInt(document.getElementById('tgsPerawat').value, 10);
@@ -6679,9 +6775,26 @@
       pr.klien = klien;
       pr.layanan = layanan;
       if (feeHarian > 0) pr.feeHarian = feeHarian;
-      state.absensiKeterangan[pid] = { ...(state.absensiKeterangan[pid] || {}), klien };
+
+      // Otomatis isi absensi H mulai dari tanggal mulai penugasan baru
+      // (hari siaga sebelumnya seperti tgl 11-12 tetap dibiarkan kosong)
+      const dAbs = new Date(mulai + 'T00:00:00');
+      const dLimit = (mulai <= TODAY_ISO)
+        ? new Date((akhir < TODAY_ISO ? akhir : TODAY_ISO) + 'T00:00:00')
+        : new Date(mulai + 'T00:00:00');
+      while (dAbs <= dLimit) {
+        state.absensiData[getAbsKey(pid, dAbs.getFullYear(), dAbs.getMonth(), dAbs.getDate())] = 'H';
+        dAbs.setDate(dAbs.getDate() + 1);
+      }
+
+      // Otomatis perbarui nama klien baru & catatan mulai tanggal di kolom Absensi
+      state.absensiKeterangan[pid] = {
+        klien,
+        note: `Mulai layanan: ${klien} (${formatTglIndo(mulai)})`
+      };
+
       e.target.reset();
-      showToast(`${pr.nama} ditugaskan ke ${klien} (${kategori}).`);
+      showToast(`${pr.nama} ditugaskan ke ${klien} (${kategori}) & absensi otomatis dimulai ${formatTglIndo(mulai)}.`);
       renderSemuaKeperawatan();
     }
 
@@ -13577,7 +13690,8 @@ function jsonOut(obj) {
     ['simpanPerawatBaru', ['Perawat'], []],
     ['ubahStatusPerawat', ['Perawat'], []],
     ['simpanKpPasien', ['Pasien_Keperawatan'], []],
-    ['simpanPenugasan', ['Penugasan', 'Perawat'], []],
+    ['simpanPenugasan', ['Penugasan', 'Perawat', 'Absensi'], ['absensiKeterangan']],
+    ['simpanAbsenManual', ['Absensi', 'Perawat'], ['absensiKeterangan']],
     ['hentikanPenugasan', ['Penugasan', 'Perawat'], []],
     ['lakukanRotasi', ['Rotasi', 'Absensi', 'Perawat'], ['absensiKeterangan']],
     ['simpanGajiEditCard', [], ['gajiManualOverrides']],
