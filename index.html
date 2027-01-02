@@ -4167,22 +4167,31 @@
     </div>
   </div>
 
-  <!-- Modal Tambah Perawat Baru -->
+  <!-- Modal Tambah / Edit Perawat -->
   <div id="modalBaru" class="fixed inset-0 z-50 hidden bg-[#0B2545]/45 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-[#0B2545]">Tambah Perawat Baru</h3>
+        <h3 id="modalBaruTitle" class="text-base font-extrabold text-[#0B2545]">Tambah Perawat Baru</h3>
         <button type="button" onclick="tutupModal('modalBaru')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form onsubmit="simpanPerawatBaru(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="npEditId" />
         <input type="text" id="npNama" required placeholder="Nama Lengkap Perawat" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold" />
         <div class="grid grid-cols-2 gap-3">
           <input type="text" id="npHp" required placeholder="No. WhatsApp (0812...)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" />
+          <input type="email" id="npEmail" placeholder="Email Akun (opsional)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
           <select id="npLayanan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold">
             <option value="Basic">Basic</option>
             <option value="Premium">Premium</option>
             <option value="VIP">VIP</option>
             <option value="Intensif">Intensif</option>
+          </select>
+          <select id="npStatus" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold">
+            <option value="Siaga">Siaga</option>
+            <option value="Layanan">Layanan</option>
+            <option value="Izin">Izin</option>
           </select>
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -4195,19 +4204,15 @@
             <input type="number" id="npTglGajian" min="1" max="31" value="30" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
           </div>
           <div>
-            <label class="block font-bold mb-1">Status Awal</label>
-            <select id="npStatus" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold">
-              <option value="Siaga">Siaga</option>
-              <option value="Layanan">Layanan</option>
-              <option value="Izin">Izin</option>
-            </select>
+            <label class="block font-bold mb-1">Klien Saat Ini</label>
+            <input type="text" id="npKlien" list="kpKlienDatalist" placeholder="Opsional" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" />
           </div>
         </div>
         <div>
           <label class="block font-bold mb-1">Fee Harian (Opsional)</label>
           <input type="number" id="npFeeHarian" min="0" step="1" placeholder="Kosongkan jika pakai tarif bulanan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" />
         </div>
-        <button type="submit" class="w-full bg-[#60CCF2] hover:bg-[#38BDF8] text-[#0B2545] font-extrabold py-2.5 rounded-xl transition cursor-pointer">Simpan Data Perawat</button>
+        <button type="submit" id="npSubmitBtn" class="w-full bg-[#60CCF2] hover:bg-[#38BDF8] text-[#0B2545] font-extrabold py-2.5 rounded-xl transition cursor-pointer">Simpan Data Perawat</button>
       </form>
     </div>
   </div>
@@ -6332,7 +6337,9 @@
       const list = state.perawat.filter(p => state.filterPerawat === 'Semua' || p.status === state.filterPerawat);
       document.getElementById('countPerawatBadge').textContent = `${list.length} perawat ditampilkan`;
       document.getElementById('gridDataPerawat').innerHTML = list.map(p => {
-        const stCls = p.status === 'Layanan' ? 'bg-emerald-100 text-emerald-700' : (p.status === 'Izin' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-700');
+        const stCls = p.status === 'Layanan'
+          ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+          : (p.status === 'Izin' ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-sky-100 text-sky-700 border-sky-200');
         const kasbon = getTotalKasbonAktif(p.id);
         return `
           <div class="glass-card rounded-3xl p-5 space-y-3">
@@ -6340,8 +6347,17 @@
               <div class="min-w-0">
                 <h4 class="font-extrabold text-[#0B2545] text-sm truncate">${escapeHtml(p.nama)}</h4>
                 <div class="text-[11px] font-semibold text-slate-500">${escapeHtml(p.hp)}</div>
+                ${p.email ? `<div class="text-[10px] text-[#00B4F0] truncate">${escapeHtml(p.email)}</div>` : ''}
               </div>
-              <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold shrink-0 ${stCls}">${escapeHtml(p.status)}</span>
+              <select
+                aria-label="Ubah status ${escapeHtml(p.nama)}"
+                onchange="ubahStatusPerawat(${p.id}, this.value)"
+                class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border shrink-0 cursor-pointer focus:outline-none ${stCls}"
+              >
+                <option value="Layanan" ${p.status === 'Layanan' ? 'selected' : ''}>Layanan</option>
+                <option value="Siaga" ${p.status === 'Siaga' ? 'selected' : ''}>Siaga</option>
+                <option value="Izin" ${p.status === 'Izin' ? 'selected' : ''}>Izin</option>
+              </select>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] bg-[#F4F8FB] p-3 rounded-2xl">
               <div><div class="text-slate-400">Layanan</div><div class="font-bold text-[#0B2545]">${escapeHtml(p.layanan)}</div></div>
@@ -6349,13 +6365,113 @@
               <div class="col-span-2"><div class="text-slate-400">Rekening</div><div class="font-bold text-[#0B2545]">${escapeHtml(p.bank)} • ${escapeHtml(p.rek)}</div></div>
               <div class="col-span-2"><div class="text-slate-400">Klien Saat Ini</div><div class="font-bold text-[#0B2545]">${escapeHtml(p.klien || 'Belum ada')}</div></div>
             </div>
-            <div class="flex items-center justify-between text-[11px]">
+            <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
               <span class="font-semibold text-amber-700">Kasbon: ${formatRp(kasbon)}</span>
-              <button type="button" onclick="hapusPerawat(${p.id})" class="text-rose-500 hover:text-rose-700 font-bold cursor-pointer">Hapus</button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="bukaModalEditPerawat(${p.id})" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0B2545] text-[10px] font-bold cursor-pointer">Edit</button>
+                <button type="button" onclick="hapusPerawat(${p.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-bold cursor-pointer">Hapus</button>
+              </div>
             </div>
           </div>`;
       }).join('');
       safeIcons();
+    }
+
+    function ubahStatusPerawat(id, statusBaru) {
+      const p = state.perawat.find(x => x.id === id);
+      if (!p) return;
+      p.status = statusBaru;
+      showToast(`Status ${p.nama} diubah menjadi ${statusBaru}.`);
+      renderSemuaKeperawatan();
+    }
+
+    function bukaModalEditPerawat(id = null) {
+      document.getElementById('npEditId').value = id || '';
+      if (id) {
+        const p = state.perawat.find(x => x.id === id);
+        if (!p) return;
+        document.getElementById('modalBaruTitle').textContent = 'Edit Data Perawat';
+        document.getElementById('npSubmitBtn').textContent = 'Simpan Perubahan';
+        document.getElementById('npNama').value = p.nama || '';
+        document.getElementById('npHp').value = p.hp || '';
+        document.getElementById('npEmail').value = p.email || '';
+        document.getElementById('npLayanan').value = p.layanan || 'Basic';
+        document.getElementById('npStatus').value = p.status || 'Siaga';
+        document.getElementById('npBank').value = p.bank || 'BCA';
+        document.getElementById('npRek').value = p.rek || '';
+        document.getElementById('npTglGajian').value = p.tglGajian || 30;
+        document.getElementById('npKlien').value = p.klien || '';
+        document.getElementById('npFeeHarian').value = p.feeHarian || '';
+      } else {
+        document.getElementById('modalBaruTitle').textContent = 'Tambah Perawat Baru';
+        document.getElementById('npSubmitBtn').textContent = 'Simpan Data Perawat';
+        ['npNama', 'npHp', 'npEmail', 'npRek', 'npKlien', 'npFeeHarian'].forEach(elId => {
+          const el = document.getElementById(elId);
+          if (el) el.value = '';
+        });
+        document.getElementById('npLayanan').value = 'Basic';
+        document.getElementById('npStatus').value = 'Siaga';
+        document.getElementById('npBank').value = 'BCA';
+        document.getElementById('npTglGajian').value = 30;
+      }
+      bukaModal('modalBaru');
+    }
+
+    function hapusPerawat(id) {
+      bukaKonfirmasi('Hapus Data Perawat?', 'Perawat ini akan dihapus dari daftar.', () => {
+        state.perawat = state.perawat.filter(p => p.id !== id);
+        showToast('Data perawat dihapus.');
+        renderSemuaKeperawatan();
+      });
+    }
+
+    function simpanQuickCase(e) {
+      e.preventDefault();
+      const pid = parseInt(document.getElementById('qcPerawat').value, 10);
+      const pr = state.perawat.find(x => x.id === pid);
+      if (!pr) return showToast('Pilih perawat terlebih dahulu.');
+      state.laporan.unshift({
+        id: Date.now(),
+        jenis: 'Case Lapangan',
+        perawat: pr.nama,
+        klien: (document.getElementById('qcKlien').value || '').trim(),
+        tanggal: TODAY_ISO,
+        isi: (document.getElementById('qcIsi').value || '').trim()
+      });
+      e.target.reset();
+      tutupModal('modalCase');
+      showToast('Case lapangan berhasil ditambahkan.');
+      renderSemuaKeperawatan();
+    }
+
+    function simpanPerawatBaru(e) {
+      e.preventDefault();
+      const editId = document.getElementById('npEditId').value;
+      const feeRaw = parseInt(document.getElementById('npFeeHarian').value, 10);
+      const payload = {
+        nama: document.getElementById('npNama').value.trim(),
+        hp: document.getElementById('npHp').value.trim(),
+        email: (document.getElementById('npEmail')?.value || '').trim(),
+        layanan: document.getElementById('npLayanan').value,
+        status: document.getElementById('npStatus').value,
+        klien: (document.getElementById('npKlien')?.value || '').trim(),
+        tglGajian: Math.min(31, Math.max(1, parseInt(document.getElementById('npTglGajian').value, 10) || 30)),
+        bank: document.getElementById('npBank').value.trim() || 'BCA',
+        rek: document.getElementById('npRek').value.trim() || '-',
+        feeHarian: feeRaw > 0 ? feeRaw : null
+      };
+      if (editId) {
+        const idx = state.perawat.findIndex(x => x.id === parseInt(editId, 10));
+        if (idx >= 0) state.perawat[idx] = { ...state.perawat[idx], ...payload };
+        showToast(`Data perawat ${payload.nama} diperbarui.`);
+      } else {
+        state.perawat.push({ id: Date.now(), ...payload });
+        showToast('Perawat baru berhasil ditambahkan.');
+      }
+      document.getElementById('npEditId').value = '';
+      e.target.reset();
+      tutupModal('modalBaru');
+      renderSemuaKeperawatan();
     }
 
     function hapusPerawat(id) {
@@ -13411,6 +13527,7 @@ function jsonOut(obj) {
     ['simpanLaporan', ['Laporan'], []],
     ['simpanQuickCase', ['Laporan'], []],
     ['simpanPerawatBaru', ['Perawat'], []],
+    ['ubahStatusPerawat', ['Perawat'], []],
     ['simpanKpPasien', ['Pasien_Keperawatan'], []],
     ['simpanPenugasan', ['Penugasan', 'Perawat'], []],
     ['hentikanPenugasan', ['Penugasan', 'Perawat'], []],
