@@ -5653,7 +5653,7 @@
     }
 
     function bukaModulUtama(modul) {
-      localStorage.setItem('cc_last_modul', mod); // sesuaikan 'mod' dengan nama parameter fungsimu
+      localStorage.setItem('cc_last_modul', modul);
       currentModulAktif = modul;
       const map = {
         dashboard: ['modulDashboard', 'navDashboard', 'Dashboard'],
@@ -13297,8 +13297,8 @@ function jsonOut(obj) {
   let _ccPendingConfirm = null;
 
   function ccHasSession() {
-    return CC_IS_HTTP && !!
-  }
+  return CC_IS_HTTP && !!localStorage.getItem(CC_TOKEN_KEY);
+}
 
   function ccSetCloudBadge(text, cls) {
     const label = document.getElementById('ccSidebarStatusText');
