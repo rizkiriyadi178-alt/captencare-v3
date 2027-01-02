@@ -13297,7 +13297,7 @@ function jsonOut(obj) {
   let _ccPendingConfirm = null;
 
   function ccHasSession() {
-    return CC_IS_HTTP && !!LZ4ezwuSpTeD9pQKcUaPpHYUhy53QerXiD;
+    return CC_IS_HTTP && !!
   }
 
   function ccSetCloudBadge(text, cls) {
@@ -14302,7 +14302,7 @@ function jsonOut(obj) {
   })();
   // Cek token otomatis saat halaman di-refresh
     window.addEventListener('DOMContentLoaded', async () => {
-      const savedToken = localStorage.getItem(CC_TOKEN_KEY);
+      const savedToken = localStorage.getItem(cc_session_token_v1);
       if (savedToken) {
         document.getElementById('ccLoginGate')?.classList.add('hidden');
         if (typeof ccHydrate === 'function') await ccHydrate();
@@ -14310,7 +14310,7 @@ function jsonOut(obj) {
     });
   // Pulihkan login & halaman terakhir saat refresh
     window.addEventListener('DOMContentLoaded', async () => {
-      const savedToken = localStorage.getItem(CC_TOKEN_KEY);
+      const savedToken = localStorage.getItem('cc_session_token_v1');
       if (savedToken) {
         document.getElementById('ccLoginGate')?.classList.add('hidden');
         if (typeof ccHydrate === 'function') await ccHydrate();
@@ -14318,8 +14318,8 @@ function jsonOut(obj) {
 
       // Buka lagi modul utama terakhir
       const lastModul = localStorage.getItem('cc_last_modul');
-      if (lastModul && typeof bukaModul === 'function') {
-        bukaModul(lastModul);
+      if (lastModul && typeof bukaModulUtama === 'function') {
+        bukaModulUtama(lastModul);
       }
 
       // Buka lagi sub-halaman terakhir
