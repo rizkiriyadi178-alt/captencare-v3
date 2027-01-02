@@ -8088,10 +8088,12 @@
     }
     function getNamaPjGaji(g) {
       if (g.klien && g.klien !== '-') return g.klien;
-      const tgs = state.penugasan.find(t => String(t.perawatId) === String(g.perawatId));
+      const pr = state.perawat.find(p => String(p.id) === String(g.perawatId)) ||
+                 state.perawat.find(p => (p.nama || '').toLowerCase() === (g.nama || '').toLowerCase());
+      const pid = g.perawatId || (pr && pr.id);
+      const tgs = state.penugasan.find(t => String(t.perawatId) === String(pid));
       if (tgs && tgs.klien) return tgs.klien;
-      const pr = state.perawat.find(p => String(p.id) === String(g.perawatId));
-      return (state.absensiKeterangan[g.perawatId] && state.absensiKeterangan[g.perawatId].klien) || (pr && pr.klien) || '-';
+      return (state.absensiKeterangan[pid] && state.absensiKeterangan[pid].klien) || (pr && pr.klien) || '-';
     }
 
     function bukaModalWaSemuaRiwayatGaji() {
