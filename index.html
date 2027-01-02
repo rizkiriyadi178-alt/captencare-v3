@@ -13212,31 +13212,71 @@ function jsonOut(obj) {
 
     window.addEventListener('DOMContentLoaded', initCaptenCareApp);
   </script>
-  <!-- ==================== CAPTEN CARE CLOUD BRIDGE v1.0 ==================== -->
-<div id="ccLoginGate" class="no-print fixed inset-0 z-[120] hidden bg-[#0B2545]/95 backdrop-blur-md flex items-center justify-center p-4">
-  <form onsubmit="ccHandleLogin(event)" class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-    <div class="flex items-center gap-3">
-      <div class="w-11 h-11 rounded-2xl bg-[#60CCF2] flex items-center justify-center font-extrabold text-[#0B2545]">CC</div>
-      <div>
-        <div class="font-extrabold text-lg text-[#0B2545] leading-tight">CAPTEN<span class="text-[#00B4F0]">CARE</span></div>
-        <div class="text-[11px] font-semibold text-slate-500">Login Operasional Internal</div>
-      </div>
+  <!-- === TAMPILAN LOGIN BARU CAPTEN CARE === -->
+<div id="ccLoginGate" class="fixed inset-0 z-[9999] bg-white overflow-y-auto flex flex-col">
+  <!-- Banner Atas dengan efek fade putih -->
+  <div class="relative w-full h-56 sm:h-64 shrink-0 overflow-hidden bg-gradient-to-br from-[#0B3B66] via-[#1B6CA8] to-[#60CCF2]">
+    <!-- Isi src dengan URL foto tim/banner Captencare jika ingin pakai foto -->
+    <img id="ccLoginBanner" src="" alt="" class="w-full h-full object-cover opacity-85 hidden" onload="this.classList.remove('hidden')" />
+    <!-- Fade putih mulus ke bawah -->
+    <div class="absolute inset-0 bg-gradient-to-b from-white/10 via-white/35 to-white"></div>
+
+    <!-- Logo CAPTEN CARE di Kanan Atas -->
+    <div class="absolute top-5 right-6 flex items-center gap-2 bg-white/85 backdrop-blur-md px-3.5 py-2 rounded-2xl shadow-sm border border-white/60">
+      <span class="font-extrabold tracking-tight text-sm text-[#0B3B66]">CAPTEN <span class="text-[#00B4F0]">CARE</span></span>
     </div>
-    <div id="ccLoginErr" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
-    <div class="space-y-2.5 text-xs">
-      <div>
-        <label class="block font-bold text-[#0B2545] mb-1">Email Akun</label>
-        <input type="email" id="ccLoginEmail" required placeholder="owner@captencare.id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-[#60CCF2]" />
-      </div>
-      <div>
-        <label class="block font-bold text-[#0B2545] mb-1">Password</label>
-        <input type="password" id="ccLoginPass" required placeholder="Masukkan password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-[#60CCF2]" />
-      </div>
+  </div>
+
+  <!-- Konten Tengah -->
+  <div class="flex-1 flex flex-col items-center px-4 -mt-12 relative z-10 pb-12">
+    <h1 class="text-3xl sm:text-4xl font-extrabold text-[#0B3B66] tracking-tight text-center">Welcome Back</h1>
+    <p class="text-sm text-slate-500 text-center mt-2 max-w-xs leading-relaxed">
+      Masuk untuk mengakses dashboard operasional CAPTEN CARE.
+    </p>
+
+    <!-- Kartu Login -->
+    <div class="w-full max-w-md mt-7 bg-[#F3F8FF] border border-[#DCEBFF] rounded-3xl p-6 sm:p-8 shadow-[0_20px_50px_rgba(11,59,102,0.08)]">
+      <form onsubmit="ccHandleLogin(event)" class="space-y-4">
+        <div>
+          <label for="ccLoginEmail" class="block text-xs font-bold text-[#0B3B66] mb-1.5">Email Address</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            </span>
+            <input type="text" id="ccLoginEmail" required autocomplete="username" placeholder="nama@captencare.com"
+              class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#60CCF2] focus:border-[#60CCF2]" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="ccLoginPass" class="block text-xs font-bold text-[#0B3B66]">Password</label>
+            <span class="text-[11px] font-semibold text-[#0099D6]">Hubungi Admin jika lupa</span>
+          </div>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </span>
+            <input type="password" id="ccLoginPass" required autocomplete="current-password" placeholder="••••••••"
+              class="w-full pl-10 pr-11 py-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#60CCF2] focus:border-[#60CCF2]" />
+            <button type="button" onclick="const i=document.getElementById('ccLoginPass');i.type=i.type==='password'?'text':'password';"
+              class="absolute inset-y-0 right-3 flex items-center text-slate-400 hover:text-[#0B3B66]" title="Lihat/Sembunyikan Password">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="ccLoginErr" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
+
+        <button id="ccLoginBtn" type="submit"
+          class="w-full py-3.5 rounded-full font-bold text-sm text-white bg-gradient-to-r from-[#0B3B66] via-[#0E5A8A] to-[#60CCF2] hover:opacity-95 active:scale-[0.99] transition shadow-md shadow-[#0B3B66]/20 mt-2">
+          Masuk ke Sistem →
+        </button>
+      </form>
     </div>
-    <button type="submit" id="ccLoginBtn" class="w-full bg-[#0B2545] hover:bg-[#00B4F0] text-white text-xs font-extrabold py-3 rounded-xl transition cursor-pointer">
-      Masuk ke Sistem
-    </button>
-  </form>
+
+    <p class="text-[11px] text-slate-400 mt-6">CAPTEN CARE • Caregiver • Home Care • Home Visit</p>
+  </div>
 </div>
 
 <script>
