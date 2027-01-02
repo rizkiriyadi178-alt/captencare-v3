@@ -7642,13 +7642,11 @@
       });
     }
     function isPerawatGajianDiBulan(p, ym) {
-      // Tetap tampil jika sudah ada riwayat pengajuan atau edit manual di bulan ini
       const adaRiwayat = state.gaji.some(g => String(g.perawatId) === String(p.id) && String(g.bulan) === String(ym));
       if (adaRiwayat) return true;
-      const adaManual = !!(state.gajiManual && state.gajiManual[`${p.id}_${ym}`]);
+      const adaManual = !!(state.gajiManualOverrides && state.gajiManualOverrides[`${ym}_${p.id}`]);
       if (adaManual) return true;
 
-      // Cek penugasan aktif: muncul hanya di bulan tanggal selesai (jatuh tempo gajian)
       const aktifTgs = state.penugasan.find(t => String(t.perawatId) === String(p.id));
       if (!aktifTgs) return false;
       const tglAcuan = aktifTgs.akhir || aktifTgs.mulai || '';
@@ -7738,7 +7736,7 @@
 
       let sumPokok = 0, sumBonus = 0, sumPotLibur = 0, sumKasbon = 0, sumSeragam = 0, sumPotExtra = 0, sumBersih = 0;
 
-      document.getElementById('tabelPenggajianBulananBody').innerHTML = state.perawat.map(p => {
+      document.getElementById('tabelPenggajianBulananBody').innerHTML = state.perawat.filter(p => isPerawatGajianDiBulan(p, state.bulanGajiAktif)).map(p => {
         const r = hitungBarisGajiPerawat(p, state.bulanGajiAktif);
         const potExtra = (r.potAlpha || 0) + (r.totalPotLain || 0);
         sumPokok += r.pokok;
